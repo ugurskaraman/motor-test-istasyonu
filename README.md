@@ -1,106 +1,125 @@
-# Motor Test İstasyonu – PIC16F877A
+# Motor Test İstasyonu
 
-PC'den kumanda edilen endüstriyel motor test istasyonu. PIC16F877A, saf Assembly (pic-as) ile yazıldı.
-Bir DC motorun hızını PWM ile, yönünü L298N ile sürer. MPU6050 ivmeölçerle titreşimi (I2C), NTC ile sıcaklığı
-(ADC) ölçer ve telemetriyi USART üzerinden PC'ye gönderir. Acil stop butonu, bağlantı bekçisi ve aşırı
-sıcaklık koruması firmware'dedir. Python arayüzü canlı grafikler ve uzaktan kontrol sunar. Otomatik testle
-motora GEÇTİ/KALDI verir ve motor sağlığını zaman içinde takip eder. Kart yokken arayüz "Sanal cihaz" ile çalışır.
+PIC16F877A tabanlı, PC'den kumanda edilen bir DC motor test ve izleme sistemi. Mikrodenetleyici yazılımı tamamen Assembly (PIC-AS) ile, PC arayüzü Python (PySide6) ile geliştirilmiştir.
 
-## Ana kod nerede?
+Sistem, motorun hızını ve yönünü PC'den kontrol eder; çalışma sırasında titreşimi (MPU6050, I2C) ve sıcaklığı (NTC, ADC) ölçerek telemetriyi seri port üzerinden PC'ye iletir. Otomatik test modunda motor farklı hız ve yönlerde çalıştırılır, ölçümler sınır değerlerle karşılaştırılarak **GEÇTİ / KALDI** sonucu üretilir. Test geçmişi kaydedilerek motorun sağlık durumu zaman içinde izlenir.
 
-| | Dosya |
+## Özellikler
+
+- **Motor kontrolü:** PWM ile hız (CCP1 + Timer2, 15,6 kHz), L298N ile yön kontrolü; yumuşak kalkış/duruş ve güvenli yön değiştirme
+- **Ölçüm:** MPU6050 ile 3 eksen ivme (100 Hz), NTC ile motor sıcaklığı (10 Hz)
+- **Haberleşme:** Donanım USART, 38400 baud, sağlama toplamlı paket protokolü
+- **Güvenlik (PC'den bağımsız):** Acil stop (RB0/INT harici kesme), aşırı sıcaklıkta hız sınırlama ve durdurma, bağlantı kopmasında otomatik durma
+- **PC arayüzü:** Canlı titreşim, FFT, sıcaklık ve hız grafikleri; otomatik test; motor sağlık takibi; donanım olmadan geliştirme için sanal cihaz
+
+## Donanım
+
+| Bileşen | Açıklama |
 |---|---|
-| Firmware (tek dosya) | [`firmware/src/main.asm`](firmware/src/main.asm) |
-| PC arayüzü (giriş noktası) | [`gui/main.py`](gui/main.py) |
-| Seri protokol | [`docs/PROTOCOL.md`](docs/PROTOCOL.md) |
+| Mikrodenetleyici | PIC16F877A, 16 MHz kristal (HS) |
+| Motor sürücü | L298N (ENA: PWM, IN1/IN2: yön) |
+| Motor | 130 tipi fırçalı DC motor, 3–6 V |
+| İvmeölçer | GY-521 (MPU6050), I2C adresi 0x68 |
+| Sıcaklık | 10 kΩ NTC + 10 kΩ gerilim bölücü |
+| PC bağlantısı | USB–TTL UART dönüştürücü (5 V seviye) |
+
+### Pin bağlantıları
+
+| PIC pini | Bağlantı | Görev |
+|---|---|---|
+| RC6/TX (25) | USB–UART RX | Telemetri (PIC → PC) |
+| RC7/RX (26) | USB–UART TX | Komut (PC → PIC) |
+| RC3/SCL (18) | MPU6050 SCL | I2C saat |
+| RC4/SDA (23) | MPU6050 SDA | I2C veri |
+| RC2/CCP1 (17) | L298N ENA | PWM hız |
+| RD0 (19), RD1 (20) | L298N IN1, IN2 | Yön |
+| RD2 (21) | Kırmızı LED | Arıza / acil stop |
+| RD3, RD4 | Yeşil, sarı LED | Normal / uyarı durumu |
+| RA0/AN0 (2) | NTC bölücü | Sıcaklık (ADC) |
+| RB0/INT (33) | Buton | Acil stop |
+| RB1 (34) | Buton | Yön değiştirme |
+
+## Yazılım mimarisi
+
+**Firmware** tek bir Assembly dosyasından oluşur ([`firmware/src/main.asm`](firmware/src/main.asm)). Timer1 her 10 ms'de bir kesme üreterek zamanlamayı sağlar; ana döngü bekleme döngüsü içermez ve 10 ms / 100 ms / 500 ms / 1 s periyotlu görevleri çalıştırır. USART alımı ve gönderimi kesme tabanlı halka tamponlarla yapılır. Dosyanın başında bölümleri ve etiketleri listeleyen bir içindekiler bulunur.
+
+**Haberleşme protokolü** NMEA benzeri ASCII paketlerden oluşur:
+
+```
+$<tip>[,alan1,alan2,...]*<CS>\r\n
+```
+
+| Yön | Paketler |
+|---|---|
+| PC → PIC | `$S` hız, `$D` yön, `$X` acil stop, `$R` kilit açma, `$P` bağlantı kontrolü |
+| PIC → PC | `$V` ivme (100 Hz), `$T` durum (10 Hz), `$E` hata sayaçları (1 Hz), `$K` / `$N` komut yanıtları |
+
+Ayrıntılı tanım: [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
 
 ## Klasör yapısı
 
 ```
-├── README.md              bu dosya
-├── CLAUDE.md              proje kararları ve donanım özeti (kalıcı bağlam)
-├── .gitignore / .gitattributes
-├── firmware/
-│   ├── src/main.asm       ANA KOD: firmware'in tamamı (saf Assembly)
-│   ├── MotorTest.X/       MPLAB X projesi (main.asm'yi derler, teslim için)
-│   └── build.sh           komut satırından derleme (pic-as)
-├── gui/                   Python arayüzü (PySide6), sanal cihaz ve pytest testleri
-├── tools/                 monitor.py: lab için basit seri monitör
-├── tests/
-│   └── firmware/          MPLAB simülatör (mdb) testleri: test*.sh, test_lib.sh, test_helpers.py
-└── docs/
-    ├── PROTOCOL.md        paket yapısı, komutlar, telemetri, hata kodları
-    ├── HARDWARE_TEST.md   PIC'e yükleme ve devre test planı
-    ├── rapor_notlari.md   rapor için malzeme
-    └── kaynaklar/         ders şartnamesi ve EEE donanım dokümanı (PDF)
+firmware/
+  src/main.asm        Mikrodenetleyici yazılımı
+  MotorTest.X/        MPLAB X projesi
+  build.sh            Komut satırından derleme
+gui/                  Python arayüzü ve testleri
+tools/monitor.py      Komut satırı seri monitör
+tests/firmware/       MPLAB simülatörü (mdb) ile firmware testleri
+docs/
+  PROTOCOL.md         Haberleşme protokolü
+  HARDWARE_TEST.md    Programlama ve donanım test prosedürü
 ```
 
-## Firmware derleme
+## Derleme
 
-Gerekenler: **MPLAB X 6.35** ve **XC8 4.00** (pic-as; 3.10 da çalışır). İki yol da aynı hex'i üretir.
+Gereksinimler: MPLAB X IDE 6.35 ve MPLAB XC8 (PIC-AS) 3.10 veya üzeri.
 
-**MPLAB X (Windows ve macOS):** File → Open Project → `firmware/MotorTest.X` → **Clean and Build**
-(çekiç-süpürge simgesi). Hex şurada oluşur:
+**MPLAB X ile:** `firmware/MotorTest.X` projesini açın ve **Clean and Build** çalıştırın. Çıktı:
 
 ```
 firmware/MotorTest.X/dist/default/production/MotorTest.X.production.hex
 ```
 
-**Komut satırı (macOS):**
+**Komut satırından (macOS / Linux):**
 
 ```bash
 firmware/build.sh
 ```
 
-Çıktı `firmware/build/main.hex`. Betik XC8 ve MPLAB X'i `/Applications/microchip` altında arar. Başka bir
-yerdeyse (ör. Windows'ta Git Bash) `PICAS` ve `DFP` değişkenleriyle yol verilir, bkz. betiğin başı.
+Araç yolları farklıysa `PICAS` ve `DFP` ortam değişkenleriyle belirtilebilir (betiğin başındaki açıklamaya bakın).
 
-> **Hex dosyası repoda yok.** PIC'e yüklemeden önce MPLAB X'te **Clean and Build** yapın. Hex
-> `firmware/MotorTest.X/dist/default/production/` altında oluşur.
+## Programlama
 
-## PIC'e yükleme
+Hex dosyası PICkit 2 ile ICSP üzerinden yüklenir: Windows'ta *PICkit 2 Programmer v2.61*, macOS/Linux'ta `pk2cmd`. Bağlantı, yükleme ve donanım doğrulama adımları: [`docs/HARDWARE_TEST.md`](docs/HARDWARE_TEST.md).
 
-Labdaki programlayıcı **PICkit 2**. MPLAB X 6.35 ve IPE onu desteklemez. Windows'ta "PICkit 2 Programmer
-v2.61", macOS/Linux'ta `pk2cmd` kullanılır. Adım adım anlatım ve devre test planı:
-[`docs/HARDWARE_TEST.md`](docs/HARDWARE_TEST.md).
+## Arayüz
 
-## Arayüzü çalıştırma
-
-Kurulum (Windows ve macOS) ve kullanım: [`gui/README.md`](gui/README.md). Kısaca, macOS'ta:
+Python 3.10 veya üzeri gerekir.
 
 ```bash
-cd gui && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/python main.py
+cd gui
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python main.py
 ```
+
+Donanım bağlı değilken port listesinden **Sanal cihaz** seçilerek arayüz tam işlevli olarak kullanılabilir. Ayrıntılar: [`gui/README.md`](gui/README.md).
 
 ## Testler
 
-**Arayüz ve protokol (pytest, ~1 dk):** `gui` klasöründen.
+**Arayüz ve protokol:**
 
 ```bash
-cd gui && .venv/bin/python -m pytest
+cd gui
+python -m pytest
 ```
 
-Windows'ta: `.venv\Scripts\python -m pytest`
-
-**Firmware (MPLAB simülatörü, macOS, ~20 dk):** Her betik önce firmware'i derler. Sonuçlar
-`tests/firmware/build/<test>/` altına yazılır.
+**Firmware (MPLAB X simülatörü):** Her betik firmware'i derleyip simülatörde çalıştırır.
 
 ```bash
 tests/firmware/test_protocol.sh
 ```
 
-Diğerleri: `test.sh` (LED), `test_uart.sh`, `test_timer_adc.sh`, `test_motor.sh`, `test_i2c.sh`,
-`test_safety.sh` (~8 dk). Hepsini sırayla çalıştırmak için:
-
-```bash
-for t in test test_uart test_timer_adc test_motor test_i2c test_protocol test_safety; do tests/firmware/$t.sh || break; done
-```
-
-## Ekip ve görev dağılımı
-
-| Üye | Bölüm | Görevler |
-|---|---|---|
-| | | |
-| | | |
-| | | |
-| | | |
+Diğer test betikleri: `test.sh`, `test_uart.sh`, `test_timer_adc.sh`, `test_motor.sh`, `test_i2c.sh`, `test_safety.sh`.
