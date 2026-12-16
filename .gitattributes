@@ -1,0 +1,20 @@
+# Proje Windows'ta da açılıyor: satır sonları depoda LF olarak tutulur.
+* text=auto
+
+# Betikler her yerde LF kalmalı (bash ve python CRLF ile bozulur)
+*.sh   text eol=lf
+*.py   text eol=lf
+
+# Kaynak ve belgeler: metin olarak normalize edilir
+*.asm  text=auto
+*.md   text=auto
+*.qss  text=auto
+*.json text=auto
+*.txt  text=auto
+*.xml  text=auto
+*.mk   text=auto
+
+# İkili dosyalar
+*.pdf  binary
+*.png  binary
+*.jpg  binary
