@@ -1,0 +1,23 @@
+{
+  "beta": 3950.0,
+  "r25": 10000.0,
+  "r_series": 10000.0,
+  "temp_rises_with_adc": true,
+  "pwm_max": 204,
+  "last_port": "",
+  "auto_reconnect": true,
+  "motor_name": "",
+  "motor_serial": "",
+  "limits": {
+    "rms_max_g": 0.1,
+    "peak_max_g": 0.5,
+    "temp_max_c": 60.0,
+    "settle_s": 2.0,
+    "measure_s": 3.0,
+    "speeds_pct": [
+      25,
+      50,
+      100
+    ]
+  }
+}

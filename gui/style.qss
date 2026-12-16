@@ -1,0 +1,281 @@
+/* Motor Test İstasyonu – koyu endüstriyel tema
+ * Palet:  zemin #0d1117 · kart #151b23 · kenar #262f3a · metin #e6edf3 · soluk #8b98a5
+ *         vurgu #38bdf8 · iyi #3fb950 · uyarı #e3b341 · alarm #f85149
+ * Durum renkleri dinamik "level" özelliğiyle seçilir: ok / warn / alarm / info / off
+ * font-family listeleri tercih sırasını belgeler; main.py yüklerken hepsini bilgisayarda
+ * kurulu ilk sabit genişlikli fontla değiştirir (pick_mono_family).
+ */
+
+* {
+    font-size: 13px;
+    color: #e6edf3;
+}
+QMainWindow, QWidget#root, QDialog {
+    background: #0d1117;
+}
+QToolTip {
+    background: #1c232c;
+    color: #e6edf3;
+    border: 1px solid #38bdf8;
+    padding: 4px 6px;
+}
+
+/* ---------- Kartlar ---------- */
+QFrame#card {
+    background: #151b23;
+    border: 1px solid #262f3a;
+    border-radius: 10px;
+}
+QFrame#card[level="ok"]    { border-color: #2a5c36; }
+QFrame#card[level="warn"]  { border-color: #8a6d1f; }
+QFrame#card[level="alarm"] { border-color: #f85149; background: #22161a; }
+
+QLabel { background: transparent; }
+QLabel#cardTitle {
+    color: #8b98a5;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+}
+QLabel#bigValue {
+    font-family: "JetBrains Mono", "SF Mono", "Menlo", "Consolas", "DejaVu Sans Mono", monospace;
+    font-size: 26px;
+    font-weight: 600;
+}
+QLabel#midValue {
+    font-family: "JetBrains Mono", "SF Mono", "Menlo", "Consolas", "DejaVu Sans Mono", monospace;
+    font-size: 17px;
+    font-weight: 600;
+}
+QLabel#small, QLabel#mono {
+    font-family: "JetBrains Mono", "SF Mono", "Menlo", "Consolas", "DejaVu Sans Mono", monospace;
+    font-size: 11px;
+    color: #8b98a5;
+}
+QLabel#mono { color: #c9d1d9; font-size: 12px; }
+QLabel#hint { color: #8b98a5; font-size: 11px; }
+QLabel[level="ok"]    { color: #3fb950; }
+QLabel[level="warn"]  { color: #e3b341; }
+QLabel[level="alarm"] { color: #f85149; }
+QLabel[level="info"]  { color: #38bdf8; }
+QLabel[level="off"]   { color: #5b6673; }
+
+/* Durum lambası (yuvarlak) */
+QLabel#lamp {
+    min-width: 10px; max-width: 10px; min-height: 10px; max-height: 10px;
+    border-radius: 5px;
+    background: #3a4451;
+}
+QLabel#lamp[level="ok"]    { background: #3fb950; }
+QLabel#lamp[level="warn"]  { background: #e3b341; }
+QLabel#lamp[level="alarm"] { background: #f85149; }
+QLabel#lamp[level="info"]  { background: #38bdf8; }
+
+/* Kararlar: GEÇTİ / KALDI */
+QLabel#verdict {
+    font-family: "JetBrains Mono", "SF Mono", "Menlo", "Consolas", monospace;
+    font-size: 44px;
+    font-weight: 800;
+    letter-spacing: 4px;
+    border-radius: 10px;
+    padding: 6px 18px;
+    color: #5b6673;
+    background: #10151c;
+    border: 1px solid #262f3a;
+}
+QLabel#verdict[level="ok"]    { color: #3fb950; background: #10241a; border-color: #3fb950; }
+QLabel#verdict[level="alarm"] { color: #f85149; background: #2a1316; border-color: #f85149; }
+QLabel#verdict[level="warn"]  { color: #e3b341; background: #2a2412; border-color: #e3b341; }
+
+/* ---------- Üst çubuk ---------- */
+QFrame#topbar {
+    background: #10151c;
+    border-bottom: 1px solid #262f3a;
+}
+QLabel#appTitle {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+/* ---------- Butonlar ---------- */
+QPushButton {
+    background: #1c232c;
+    border: 1px solid #2d3743;
+    border-radius: 7px;
+    padding: 7px 14px;
+    font-weight: 600;
+}
+QPushButton:hover   { background: #232c37; border-color: #38bdf8; }
+QPushButton:pressed { background: #18202a; }
+QPushButton:disabled { color: #4b5562; background: #141a21; border-color: #1f2730; }
+QPushButton:checked { background: #0f3446; border-color: #38bdf8; color: #ffffff; }
+
+QPushButton#primary {
+    background: #0e7490;
+    border-color: #38bdf8;
+    color: #ffffff;
+}
+QPushButton#primary:hover { background: #1286a5; }
+QPushButton#primary:disabled { background: #14303a; color: #5e7e89; border-color: #1f3a44; }
+
+QPushButton#estop {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #e5383b, stop:1 #b3191c);
+    border: 2px solid #ff7b72;
+    border-radius: 12px;
+    color: #ffffff;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 3px;
+    padding: 14px;
+}
+QPushButton#estop:hover   { background: #ff4d4f; }
+QPushButton#estop:pressed { background: #8e1215; }
+QPushButton#estop:disabled { background: #3a1d20; border-color: #5c2a2e; color: #8c5b5e; }
+
+QPushButton#unlock[level="warn"] {
+    background: #3b2f0c;
+    border-color: #e3b341;
+    color: #ffe08a;
+}
+
+QPushButton#dirButton { padding: 9px 6px; font-size: 13px; }
+
+QPushButton#iconButton { padding: 6px 9px; font-size: 15px; }
+
+/* ---------- Girişler ---------- */
+QComboBox, QLineEdit, QSpinBox, QDoubleSpinBox {
+    background: #0f141a;
+    border: 1px solid #2d3743;
+    border-radius: 6px;
+    padding: 5px 8px;
+    min-height: 18px;
+    selection-background-color: #0e7490;
+}
+QComboBox:focus, QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus { border-color: #38bdf8; }
+QComboBox:disabled, QLineEdit:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled { color: #4b5562; }
+QComboBox QAbstractItemView {
+    background: #151b23;
+    border: 1px solid #2d3743;
+    selection-background-color: #0e7490;
+    outline: 0;
+}
+QSpinBox, QDoubleSpinBox {
+    font-family: "JetBrains Mono", "SF Mono", "Menlo", "Consolas", monospace;
+}
+
+QCheckBox { spacing: 8px; background: transparent; }
+QCheckBox::indicator {
+    width: 16px; height: 16px;
+    border-radius: 4px;
+    border: 1px solid #3a4451;
+    background: #0f141a;
+}
+QCheckBox::indicator:checked { background: #38bdf8; border-color: #38bdf8; }
+QCheckBox::indicator:hover { border-color: #38bdf8; }
+
+/* Kaydırıcı */
+QSlider::groove:horizontal {
+    height: 6px;
+    background: #262f3a;
+    border-radius: 3px;
+}
+QSlider::sub-page:horizontal {
+    background: #38bdf8;
+    border-radius: 3px;
+}
+QSlider::sub-page:horizontal:disabled { background: #2b3a46; }
+QSlider::handle:horizontal {
+    background: #e6edf3;
+    border: 2px solid #38bdf8;
+    width: 16px; height: 16px;
+    margin: -7px 0;
+    border-radius: 9px;
+}
+QSlider::handle:horizontal:disabled { background: #3a4451; border-color: #3a4451; }
+
+QProgressBar {
+    background: #0f141a;
+    border: 1px solid #262f3a;
+    border-radius: 6px;
+    height: 14px;
+    text-align: center;
+    font-size: 11px;
+}
+QProgressBar::chunk { background: #38bdf8; border-radius: 5px; }
+
+/* ---------- Sekmeler ---------- */
+QTabWidget::pane {
+    border: none;
+    background: #0d1117;
+}
+QTabBar::tab {
+    background: transparent;
+    color: #8b98a5;
+    padding: 9px 18px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    font-weight: 600;
+}
+QTabBar::tab:selected { color: #e6edf3; border-bottom: 2px solid #38bdf8; }
+QTabBar::tab:hover:!selected { color: #c9d1d9; }
+
+/* ---------- Tablolar / günlük ---------- */
+QTableWidget, QTableView {
+    background: #10151c;
+    alternate-background-color: #131a22;
+    border: 1px solid #262f3a;
+    border-radius: 8px;
+    gridline-color: #1f2730;
+    font-family: "JetBrains Mono", "SF Mono", "Menlo", "Consolas", monospace;
+    font-size: 12px;
+    selection-background-color: #0f3446;
+}
+QHeaderView::section {
+    background: #151b23;
+    color: #8b98a5;
+    border: none;
+    border-bottom: 1px solid #262f3a;
+    padding: 6px;
+    font-size: 11px;
+    font-weight: 600;
+}
+QTableCornerButton::section { background: #151b23; border: none; }
+
+QPlainTextEdit#log {
+    background: #0a0e13;
+    border: 1px solid #262f3a;
+    border-radius: 8px;
+    font-family: "JetBrains Mono", "SF Mono", "Menlo", "Consolas", monospace;
+    font-size: 12px;
+    padding: 4px;
+}
+
+QGroupBox {
+    border: 1px solid #262f3a;
+    border-radius: 10px;
+    margin-top: 14px;
+    padding: 14px 12px 10px 12px;
+    background: #151b23;
+    font-weight: 600;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 12px;
+    padding: 0 6px;
+    color: #8b98a5;
+}
+
+QScrollArea { background: transparent; border: none; }
+QScrollArea > QWidget > QWidget { background: transparent; }
+QScrollBar:vertical { background: transparent; width: 10px; margin: 2px; }
+QScrollBar::handle:vertical { background: #2d3743; border-radius: 4px; min-height: 24px; }
+QScrollBar::add-line, QScrollBar::sub-line { height: 0; width: 0; }
+QScrollBar:horizontal { background: transparent; height: 10px; margin: 2px; }
+QScrollBar::handle:horizontal { background: #2d3743; border-radius: 4px; min-width: 24px; }
+
+QSplitter::handle { background: #0d1117; }
+QSplitter::handle:vertical { height: 6px; }
+QSplitter::handle:hover { background: #1c2e3a; }
+
+QStatusBar { background: #10151c; color: #8b98a5; }
