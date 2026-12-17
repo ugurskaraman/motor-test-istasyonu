@@ -8,6 +8,7 @@ firmware/MotorTest.X/debug/
 firmware/MotorTest.X/nbproject/private/
 # (MPLAB X her açılışta yeniden üretir; içinde makineye özel mutlak yol var)
 firmware/MotorTest.X/nbproject/Makefile-genesis.properties
+firmware/MotorTest.X/nbproject/Makefile-local-*.mk
 
 # Hex dosyaları repoya girmez: derleyerek üretilir (README.md)
 *.hex
