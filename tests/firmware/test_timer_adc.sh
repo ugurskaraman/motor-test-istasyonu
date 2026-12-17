@@ -32,7 +32,8 @@
 #      51, 127-128, 204, 0. $T paketlerinin sıcaklık alanı (ttt) buna göre
 #      değişmeli (±2).
 #   4) LED
-#      PC yok -> bağlantı koptu -> LED yavaş yanıp söner; RD2 her 500 ms'de
+#      PC yok -> bağlantı koptu -> LED yavaş yanıp söner; RD3 (ve RD2 kalp
+#      atışı) her 500 ms'de
 #      (±0,5 ms) değişmeli.
 #==============================================================================
 source "$(dirname "$0")/test_lib.sh" test_timer_adc

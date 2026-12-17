@@ -39,7 +39,7 @@
 #   5) LED'ler ve öncelik: sahte MPU6050 ile normal -> sensör yok -> bağlantı
 #      koptu -> sıcaklık uyarısı -> kritik -> acil stop; her durumda 1 s'lik
 #      pencerede kırmızının değişim sayısı (0 / 2 = 1 Hz / 8 = 4 Hz), yeşil ve
-#      sarı, ss kodu.
+#      sarı, ss kodu; RD2 kalp atışı her durumda (acil stop dahil) 1 Hz.
 #   6) TEMP_RISES_WITH_ADC = 0 ile ayrı derleme (-D): ters yönlü NTC.
 #==============================================================================
 source "$(dirname "$0")/test_lib.sh" test_safety
@@ -170,8 +170,8 @@ check "RB0 kenarından $lat komut çevriminde ($(awk -v c=$lat 'BEGIN{printf "%.
 (( full > lat && full <= 16000 )) && ok=0 || ok=1
 check "Ana döngü tam freni (PWM kapalı, ENA = 1) $full çevrimde ($(awk -v c=$full 'BEGIN{printf "%.1f", c/4}') µs) kurdu (kilit: estop_service)" $ok
 pd=${PV[0]:-0}; pc=${PV[1]:-0}; ccp1=${PV[2]:-x}
-[[ "${B[0]:-x}" == 1 && $(( pd & 3 )) -eq 3 && $(( pc & 4 )) -eq 4 && "$ccp1" == 0 && $(( pd & 0x1C )) -eq $((0x14)) ]] && ok=0 || ok=1
-check "t = 2,0 s: estop = ${B[0]:-?}, IN2:IN1 = 11, ENA (RC2) = $(( (pc >> 2) & 1 )), CCP1CON = $ccp1, LED kırmızı $(( (pd >> 2) & 1 )) / yeşil $(( (pd >> 3) & 1 )) / sarı $(( (pd >> 4) & 1 ))" $ok
+[[ "${B[0]:-x}" == 1 && $(( pd & 3 )) -eq 3 && $(( pc & 4 )) -eq 4 && "$ccp1" == 0 && $(( pd & 0x38 )) -eq $((0x18)) ]] && ok=0 || ok=1
+check "t = 2,0 s: estop = ${B[0]:-?}, IN2:IN1 = 11, ENA (RC2) = $(( (pc >> 2) & 1 )), CCP1CON = $ccp1, LED kırmızı (RD3) $(( (pd >> 3) & 1 )) / sarı (RD4) $(( (pd >> 4) & 1 )) / yeşil (RD5) $(( (pd >> 5) & 1 ))" $ok
 tx=$(awk -F'\t' '$2 == "T" { n++ } n == 16 && $2 == "T" { print $3; exit }' "$WORK/s1_pk.txt")
 [[ "$tx" == T,127,000,B,40,04 ]] && ok=0 || ok=1
 check "Basıştan sonraki ilk \$T: \$$tx (hız 0, yön B, ss 40, bayrak bit2)" $ok
@@ -181,7 +181,7 @@ check "Yanıtlar: $r" $ok
 echo "         beklenen: K,S K,D | kilitli \$S,100 \$D,R \$D,S -> N,3 | buton basılıyken \$R -> N,3 | bırakınca \$R -> K,R | K,S K,D"
 pd2=${PV[3]:-0}; ccp2=${PV[4]:-x}; ccpr2=${PV[5]:-x}
 tl=$(t_list "$WORK/s1_pk.txt" | tail -1)
-[[ "$tl" == T,127,100,F,11,00 && $(( pd2 & 0x1F )) -eq $((0x11)) && "$ccp2" == 12 && "$ccpr2" == 100 ]] && ok=0 || ok=1
+[[ "$tl" == T,127,100,F,11,00 && $(( pd2 & 0x3B )) -eq $((0x11)) && "$ccp2" == 12 && "$ccpr2" == 100 ]] && ok=0 || ok=1
 check "t = 4,5 s motor yine çalışıyor: \$$tl, IN2:IN1 = 01, PWM açık (CCP1CON = $ccp2, CCPR1L = $ccpr2), LED'ler: sadece sarı (sensör yok)" $ok
 fi
 
@@ -583,7 +583,11 @@ fi
 if run_s 5; then
 echo "Senaryo 5: LED durumları ve öncelik (simülasyon çalışıyor...)"
 # Durumlar 1,5 s arayla birikir; her durumda [başlangıç + 0,4 s, + 1,4 s]
-# penceresinde kırmızının değişim sayısı sayılır, sonunda PORTD alınır.
+# penceresinde kırmızının (RD3) ve kalp atışının (RD2) değişim sayısı
+# sayılır (posta kutusuna kırmızı + 16 x kalp atışı olarak), sonunda PORTD
+# alınır. Kalp atışı her durumda, acil stop dahil, 1 s'de tam 2 kez
+# değişmeli (500 ms yanık / 500 ms sönük; pencere sınırları değişim
+# anlarından 100 ms uzakta).
 #   0,0 normal (sahte sensör var, PC bağlı, sıcaklık normal)
 #   1,5 sensör kopuyor (NACK)                              -> sensör yok
 #   3,0 son ping 2,3 s'deydi, 3,3 s'de bağlantı koptu       -> bağlantı koptu
@@ -612,6 +616,9 @@ echo "Senaryo 5: LED durumları ve öncelik (simülasyon çalışıyor...)"
         variable ch : integer;
         variable prev : integer;
         variable cur : integer;
+        variable hch : integer;
+        variable hprev : integer;
+        variable hcur : integer;
         variable i : integer;
     begin
 EOF
@@ -620,19 +627,26 @@ EOF
         cat <<EOF
         -- pencere $w
         ch := 0;
+        hch := 0;
         i := 0;
-        prev := (PORTD / 4) - (PORTD / 8) * 2;
+        prev := (PORTD / 8) - (PORTD / 16) * 2;
+        hprev := (PORTD / 4) - (PORTD / 8) * 2;
         loop
             wait for 1 ms;
             i := i + 1;
-            cur := (PORTD / 4) - (PORTD / 8) * 2;
+            cur := (PORTD / 8) - (PORTD / 16) * 2;
             if cur != prev then
                 ch := ch + 1;
                 prev := cur;
             end if;
+            hcur := (PORTD / 4) - (PORTD / 8) * 2;
+            if hcur != hprev then
+                hch := hch + 1;
+                hprev := hcur;
+            end if;
             exit when i == 1000;
         end loop;
-        q$(printf %X $((2 * w))) <= ch;
+        q$(printf %X $((2 * w))) <= ch + 16 * hch;
         q$(printf %X $((2 * w + 1))) <= PORTD;
 EOF
     done
@@ -659,15 +673,16 @@ CHMIN=(0 0 2 7 7 0); CHMAX=(0 0 2 9 9 0)
 RED=(0 0 x x x 1); GRN=(1 0 0 0 0 0); YEL=(0 1 1 1 1 1)
 PATN=("sönük" "sönük" "1 Hz" "4 Hz" "4 Hz" "sürekli")
 for w in 0 1 2 3 4 5; do
-    ch=${Q[$((2 * w))]:-99}; pd=${Q[$((2 * w + 1))]:-0}
-    r=$(( (pd >> 2) & 1 )); g=$(( (pd >> 3) & 1 )); y=$(( (pd >> 4) & 1 ))
+    v=${Q[$((2 * w))]:-255}; ch=$(( v % 16 )); hb=$(( v / 16 )); pd=${Q[$((2 * w + 1))]:-0}
+    r=$(( (pd >> 3) & 1 )); y=$(( (pd >> 4) & 1 )); g=$(( (pd >> 5) & 1 ))
     tm=${T[$(( (w * 1500 + 900) / 100 - 1 ))]:-}
     ok=0
     (( ch >= CHMIN[w] && ch <= CHMAX[w] )) || ok=1
     [[ ${RED[w]} == x || $r -eq ${RED[w]} ]] || ok=1
     (( g == GRN[w] && y == YEL[w] )) || ok=1
     [[ "$(fld "$tm" 5)" == "${SS[w]}" ]] || ok=1
-    check "$(printf '%-16s' "${NAMES[w]}:") kırmızı ${PATN[w]} (1 s'de $ch değişim), yeşil $g, sarı $y; ss = $(fld "$tm" 5) (\$$tm)" $ok
+    (( hb == 2 )) || ok=1
+    check "$(printf '%-16s' "${NAMES[w]}:") kırmızı ${PATN[w]} (1 s'de $ch değişim), yeşil $g, sarı $y, kalp atışı 1 Hz (1 s'de $hb değişim); ss = $(fld "$tm" 5) (\$$tm)" $ok
 done
 echo "         (öncelik: uyarı/kritik durumunda bağlantı da yok ve sensör de yok; acil stopta hepsi var)"
 fi

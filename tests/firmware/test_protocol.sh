@@ -161,15 +161,15 @@ PV=($(awk -F= '/^(PORTD|PORTC|CCP1CON|CCPR1L)=/ { print $2 }' "$WORK/s3_mdb.log"
 pd=${PV[0]:-0}; pc=${PV[1]:-0}; ccp1=${PV[2]:-x}; ccpr=${PV[3]:-x}
 [[ "${B[0]:-x}" == 1 && $(( pd & 3 )) -eq 3 && $(( pc & 4 )) -eq 4 && "$ccp1" == 0 && "$ccpr" == 0 ]] && ok=0 || ok=1
 check "t = 2,0 s kilitli: IN2:IN1 = $(( (pd >> 1) & 1 ))$(( pd & 1 )), ENA (RC2) = $(( (pc >> 2) & 1 )) (PWM kapalı, CCP1CON = $ccp1), CCPR1L = $ccpr -> hızlı fren" $ok
-[[ $(( pd & 4 )) -eq 4 ]] && ok=0 || ok=1
-check "Acil stopta kırmızı LED sürekli yanıyor (RD2 = $(( (pd >> 2) & 1 )))" $ok
+[[ $(( pd & 8 )) -eq 8 ]] && ok=0 || ok=1
+check "Acil stopta kırmızı LED sürekli yanıyor (RD3 = $(( (pd >> 3) & 1 )))" $ok
 # $X'ten sonraki ilk $T hemen fren göstermeli (rampa yok)
 tx=$(awk -F'\t' '$3 == "K,X" { f = 1; next } f && $2 == "T" { print $3; exit }' "$WORK/s3_pk.txt")
 [[ "$tx" == T,???,000,B,40,04 ]] && ok=0 || ok=1
 check "\$X'ten sonraki ilk \$T: \$$tx (hız hemen 0, yön B, ss 40 = acil stop, bayrak bit2)" $ok
 pd2=${PV[4]:-0}; ccp2=${PV[5]:-x}; ccpr2=${PV[6]:-x}
-[[ $(( pd2 & 7 )) -eq 1 && "$ccp2" == 12 && "$ccpr2" == 100 ]] && ok=0 || ok=1
-check "t = 5,0 s (\$R + \$S,100 + \$D,F sonrası): IN2:IN1 = $(( (pd2 >> 1) & 1 ))$(( pd2 & 1 )), LED = $(( (pd2 >> 2) & 1 )), PWM açık (CCP1CON = $ccp2), CCPR1L = $ccpr2" $ok
+[[ $(( pd2 & 0x0B )) -eq 1 && "$ccp2" == 12 && "$ccpr2" == 100 ]] && ok=0 || ok=1
+check "t = 5,0 s (\$R + \$S,100 + \$D,F sonrası): IN2:IN1 = $(( (pd2 >> 1) & 1 ))$(( pd2 & 1 )), kırmızı LED = $(( (pd2 >> 3) & 1 )), PWM açık (CCP1CON = $ccp2), CCPR1L = $ccpr2" $ok
 
 #==============================================================================
 # SENARYO 4: Bağlantı bekçisi

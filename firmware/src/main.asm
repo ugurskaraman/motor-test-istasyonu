@@ -5,9 +5,10 @@
 ; MPLAB X : MotorTest.X projesi bu dosyayı derler (build.sh ile aynı hex)
 ; Dil     : Saf Assembly (MPLAB XC8 PIC Assembler - pic-as)
 ; Donanım : PIC16F877A, 16 MHz kristal (HS modu)
-;           RD2       -> 330 ohm -> kırmızı LED
-;           RD3, RD4  -> yeşil / sarı LED (önerildi, henüz onaylanmadı;
-;                        bağlı olmasalar da sürmek zararsız)
+;           RD2       -> LED: "sistem çalışıyor" (kalp atışı, 1 Hz)
+;           RD3       -> kırmızı LED (acil stop / aşırı sıcaklık / bağlantı)
+;           RD4       -> sarı LED (herhangi bir uyarı)
+;           RD5       -> yeşil LED (normal çalışma)
 ;           RD0       -> L298N IN1 (yön)
 ;           RD1       -> L298N IN2 (yön)
 ;           RC2/CCP1  -> L298N ENA (PWM hız)
@@ -27,12 +28,13 @@
 ;   - Ana döngü hiç beklemez. Her turda PC'den gelen bir baytı paket
 ;     ayrıştırıcısına verir (parser_service) ve yeni bir 10 ms "tick"
 ;     geldiyse zamanı gelen görevleri çağırır:
-;         her 10 ms  : task_10ms   (LED'ler, butonlar, acil stop butonu,
+;         her 10 ms  : task_10ms   (LED'ler + kalp atışı, butonlar, acil stop butonu,
 ;                                    bağlantı bekçisi, motor durum makinesi +
 ;                                    rampa, MPU6050 okuması, $V)
 ;         her 100 ms : task_100ms  (ADC'den ham sıcaklık, 4'lü ortalama,
 ;                                    aşırı sıcaklık durumu, $T)
-;         her 500 ms : task_500ms  (1 Hz yanıp sönme fazı)
+;         her 500 ms : task_500ms  (1 Hz yanıp sönme fazı: RD2 kalp atışı,
+;                                    kırmızı LED'in bağlantı koptu deseni)
 ;         her 1 s    : task_1s     ($E hata sayaçları; tick 55, 155, ...)
 ;   - USART alımı ve gönderimi kesmeyle halka tamponlar üzerinden yapılır
 ;     (RX 32 bayt Bank 1, TX 64 bayt Bank 2). Ana döngü UART'ı hiç beklemez.
@@ -83,7 +85,7 @@
 ;       buton süzgeci ve yerel kilit açma                     pwm_commit,
 ;                                                             estop_btn_task
 ;  13d) Aşırı sıcaklık: 4'lü ortalama, histerezis             temp_update
-;  13e) LED durumları ve öncelik                              led_update
+;  13e) LED durumları ve öncelik, RD2 kalp atışı               led_update
 ;  14) Paket ayrıştırıcı ve komutlar ($S $D $X $R $P)         parser_service,
 ;                                                             cmd_execute
 ;  15) Paket oluşturma, $K/$N, telemetri $V $T $E             pkt_begin,
@@ -390,10 +392,13 @@ SS_BAGLANTI EQU 0x20
 SS_KRITIK   EQU 0x30
 SS_ESTOP    EQU 0x40
 
-LED_BIT     EQU 2           ; kırmızı LED RD2'de (arıza / acil stop / durum)
-GRN_BIT     EQU 3           ; yeşil LED RD3 (normal) - henüz onaylanmadı
-YEL_BIT     EQU 4           ; sarı LED RD4 (uyarı)   - henüz onaylanmadı
-LED_ALL_MASK EQU (1 << LED_BIT) | (1 << GRN_BIT) | (1 << YEL_BIT)
+; LED pinleri (hepsi PORTD; EEE devresi). Hepsi led_update'te her 10 ms
+; baştan hesaplanır ve portd_shadow + portd_commit ile yazılır (bölüm 13e).
+HB_BIT      EQU 2           ; RD2: "sistem çalışıyor" kalp atışı (1 Hz, her durumda)
+RED_BIT     EQU 3           ; RD3: kırmızı (acil stop / aşırı sıcaklık / bağlantı)
+YEL_BIT     EQU 4           ; RD4: sarı (herhangi bir uyarı)
+GRN_BIT     EQU 5           ; RD5: yeşil (normal çalışma)
+LED_ALL_MASK EQU (1 << HB_BIT) | (1 << RED_BIT) | (1 << YEL_BIT) | (1 << GRN_BIT)
 LED_FAST_TICKS EQU 25       ; hızlı yanıp sönme periyodu 25 x 10 ms = 4 Hz
 LED_FAST_ON EQU 13          ; bunun 13 tick'i yanık (130 ms / 120 ms)
 
@@ -927,7 +932,7 @@ isr_exit:
 ;------------------------------------------------------------------------------
     PSECT mainCode, class=CODE, delta=2
 main:
-    ; --- PORTD: gölgeyi sıfırla, PORTD'ye yaz, RD0-RD4'ü çıkış yap -------
+    ; --- PORTD: gölgeyi sıfırla, PORTD'ye yaz, RD0-RD5'i çıkış yap -------
     BANKSEL portd_shadow        ; Bank 0
     clrf    portd_shadow        ; LED sönük, IN1 = IN2 = 0 (motor serbest)
     movf    portd_shadow, w
@@ -935,9 +940,8 @@ main:
     movwf   PORTD
     BANKSEL TRISD               ; Bank 1
     movlw   ~(LED_ALL_MASK | YON_MASK)
-    andwf   TRISD, f            ; RD0-RD4 = çıkış (RD3/RD4 LED'leri henüz
-                                ; onaylanmadı; bağlı olmasalar da çıkış
-                                ; olarak sürmek zararsız)
+    andwf   TRISD, f            ; RD0-RD1 yön, RD2-RD5 LED'ler = çıkış;
+                                ; RD6/RD7 kullanılmıyor, giriş kalır
 
     ; --- Görev sayaçları ---------------------------------------------------
     BANKSEL tick_count          ; Bank 0
@@ -1111,7 +1115,8 @@ task_100ms:
 
 ;------------------------------------------------------------------------------
 ; Her 500 ms: yavaş yanıp sönme fazını çevir (1 Hz = 500 ms yanık / 500 ms
-; sönük). LED'leri led_update (her 10 ms) bu faza göre yazar (bölüm 13e).
+; sönük). LED'leri led_update (her 10 ms) bu faza göre yazar (bölüm 13e):
+; RD2 kalp atışı her zaman, kırmızı RD3 yalnızca bağlantı koptuğunda.
 ;------------------------------------------------------------------------------
 task_500ms:
     BANKSEL led_slow            ; Bank 2
@@ -1914,15 +1919,19 @@ tu_kritik:
 
 ;------------------------------------------------------------------------------
 ; 13e) LED DURUMLARI (her 10 ms, task_10ms'in ilk işi)
-;    Kırmızı RD2, öncelik sırasıyla (ilk uyan kazanır):
+;    Kalp atışı RD2: led_slow fazı (500 ms yanık / 500 ms sönük), HER
+;      durumda (acil stop, kritik sıcaklık dahil). Ana döngü ve Timer1
+;      çalıştığı sürece yanıp söner; donarsa sabit kalır -> "sistem
+;      çalışıyor" göstergesi. Ayrı bir PORTD yazması yerine burada
+;      hesaplanır: tüm LED'ler tek yerden, tek MOVWF ile yazılır.
+;    Kırmızı RD3, öncelik sırasıyla (ilk uyan kazanır):
 ;      acil stop          : sürekli yanık
 ;      kritik sıcaklık    : hızlı yanıp sönme (4 Hz)
 ;      sıcaklık uyarısı   : hızlı yanıp sönme (4 Hz)
 ;      bağlantı koptu     : yavaş yanıp sönme (1 Hz)
 ;      sensör yok, normal : sönük
 ;    Sarı RD4  : herhangi bir uyarı (bağlantı yok, sensör yok, sıcaklık).
-;    Yeşil RD3 : normal çalışma = acil stop yok ve hiçbir uyarı yok.
-;    (RD3/RD4 henüz onaylanmadı; bağlı değilse pinler boşta sürülür, zararsız.)
+;    Yeşil RD5 : normal çalışma = acil stop yok ve hiçbir uyarı yok.
 ;    Her tick tüm LED bitleri baştan hesaplanır ve gölgeye yazılır: durum
 ;    değişince LED en geç 10 ms'de güncellenir, ayrı ayrı "aç/kapa" kodları
 ;    birbirini bozamaz. Yanıp sönme fazları: led_slow (500 ms'de bir döner,
@@ -1938,6 +1947,12 @@ led_update:
 lu_hesap:
     BANKSEL led_new             ; Bank 0
     clrf    led_new
+    ; --- Kalp atışı (RD2): durumdan bağımsız, sadece 500 ms fazı ---------------
+    BANKSEL led_slow            ; Bank 2
+    movf    led_slow, f
+    BANKSEL led_new             ; Bank 0 (BANKSEL Z'yi değiştirmez)
+    btfss   STATUS, STATUS_Z_POSN
+    bsf     led_new, HB_BIT
     ; --- Sarı: bağlantı yok, sıcaklık durumu veya sensör yok -------------------
     movf    link_lost, w
     iorwf   temp_state, w
@@ -1965,7 +1980,7 @@ lu_kirmizi:
     goto    lu_yavas
     goto    lu_yaz              ; sensör yok / normal: sönük
 lu_yanik:
-    bsf     led_new, LED_BIT
+    bsf     led_new, RED_BIT
     goto    lu_yaz
 lu_hizli:
     movlw   LED_FAST_TICKS - LED_FAST_ON + 1
@@ -1973,14 +1988,14 @@ lu_hizli:
     subwf   led_fcnt, w         ; C = 1 -> sayaç 13..25 (ilk 13 tick)
     BANKSEL led_new             ; Bank 0 (BANKSEL C'yi değiştirmez)
     btfsc   STATUS, STATUS_C_POSN
-    bsf     led_new, LED_BIT
+    bsf     led_new, RED_BIT
     goto    lu_yaz
 lu_yavas:
     BANKSEL led_slow            ; Bank 2
     movf    led_slow, f
     BANKSEL led_new             ; Bank 0 (BANKSEL Z'yi değiştirmez)
     btfss   STATUS, STATUS_Z_POSN
-    bsf     led_new, LED_BIT
+    bsf     led_new, RED_BIT
 lu_yaz:
     ; --- Gölgeye koy ve yaz (yön bitlerine dokunulmaz) -------------------------
     movlw   ~LED_ALL_MASK

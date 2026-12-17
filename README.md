@@ -52,7 +52,7 @@ sonucu üretilir. Test geçmişi kaydedilerek motorun sağlık durumu zaman içi
 | İvmeölçer | GY-521 (MPU6050), AD0 = GND → I2C adresi 0x68 |
 | Sıcaklık | LM393 NTC modülü (10 kΩ NTC + 10 kΩ bölücü), analog çıkış (AO) |
 | Butonlar | 2 adet, harici 10 kΩ pull-down (basılınca 1); PORTB dahili pull-up'ları kapalı |
-| LED'ler | Kırmızı (330 Ω) durum/arıza; yeşil ve sarı durum LED'leri isteğe bağlı |
+| LED'ler | RD2 "sistem çalışıyor" (kalp atışı), kırmızı, sarı ve yeşil durum LED'leri |
 | PC bağlantısı | USB–TTL UART dönüştürücü, 5 V seviye (CH340 / CP2102 / FT232) |
 | Programlayıcı | PICkit 2 (ICSP) |
 
@@ -69,9 +69,10 @@ Tüm GND'ler ortaktır; motor beslemesi PIC'in 5 V hattından ayrıdır.
 | RC2/CCP1 | 17 | L298N ENA | çıkış | PWM hız |
 | RD0 | 19 | L298N IN1 | çıkış | Yön 1 |
 | RD1 | 20 | L298N IN2 | çıkış | Yön 2 |
-| RD2 | 21 | Kırmızı LED | çıkış | Acil stop / aşırı sıcaklık / bağlantı durumu |
-| RD3 | 22 | Yeşil LED (isteğe bağlı) | çıkış | Normal çalışma |
-| RD4 | 27 | Sarı LED (isteğe bağlı) | çıkış | Herhangi bir uyarı |
+| RD2 | 21 | LED (tek renk) | çıkış | Sistem çalışıyor: 1 Hz kalp atışı, her durumda |
+| RD3 | 22 | Kırmızı LED | çıkış | Acil stop / aşırı sıcaklık / bağlantı durumu |
+| RD4 | 27 | Sarı LED | çıkış | Herhangi bir uyarı |
+| RD5 | 28 | Yeşil LED | çıkış | Normal çalışma |
 | RA0/AN0 | 2 | NTC modülü AO | analog | Motor sıcaklığı (ADC) |
 | RB0/INT | 33 | Buton 1 | giriş, kesme | Acil stop (yükselen kenar) |
 | RB1 | 34 | Buton 2 | giriş | Yön değiştirme |
@@ -79,7 +80,7 @@ Tüm GND'ler ortaktır; motor beslemesi PIC'in 5 V hattından ayrıdır.
 | RB6, RB7 | 39, 40 | PICkit 2 PGC, PGD | | Programlama |
 | OSC1, OSC2 | 13, 14 | 16 MHz kristal + yük kondansatörleri | | Saat |
 
-RD3/RD4 LED'leri takılı olmasa da firmware'in bu pinleri sürmesi zararsızdır.
+Bütün LED'ler (RD2–RD5) PORTD gölge yazmacı üzerinden her 10 ms baştan hesaplanıp tek yazmayla güncellenir.
 
 ---
 
@@ -119,7 +120,7 @@ gelsin aynı adrese yazılır.
 |---|---|---|
 | 10 ms | `task_10ms` | LED'ler, yön butonu (30 ms süzgeç), acil stop butonu, bağlantı bekçisi, motor durum makinesi ve rampa, MPU6050 okuma, `$V` |
 | 100 ms | `task_100ms` | ADC (AN0) okuma, 4'lü ortalama, aşırı sıcaklık durumu, `$T` |
-| 500 ms | `task_500ms` | 1 Hz yanıp sönme fazı |
+| 500 ms | `task_500ms` | 1 Hz yanıp sönme fazı (RD2 kalp atışı, bağlantı koptu deseni) |
 | 1 s | 10 ms görevinde sayaçla | `$E` hata sayaçları; sensör yoksa MPU6050'yi yeniden başlatma denemesi |
 
 ### Çevre birimi ayarları
@@ -164,9 +165,10 @@ LED'ler (her 10 ms güncellenir):
 
 | LED | Pin | Anlamı |
 |---|---|---|
-| Kırmızı | RD2 | sürekli = acil stop · 4 Hz = aşırı sıcaklık · 1 Hz = bağlantı koptu · sönük = normal (bu öncelikle) |
-| Yeşil | RD3 | hiçbir uyarı ve acil stop yok |
+| Kalp atışı | RD2 | 500 ms yanık / 500 ms sönük (1 Hz), durumdan bağımsız (acil stop dahil); sabit kalırsa firmware çalışmıyordur |
+| Kırmızı | RD3 | sürekli = acil stop · 4 Hz = aşırı sıcaklık · 1 Hz = bağlantı koptu · sönük = normal (bu öncelikle) |
 | Sarı | RD4 | herhangi bir uyarı: bağlantı yok, sensör yok, sıcaklık uyarısı/kritik |
+| Yeşil | RD5 | hiçbir uyarı ve acil stop yok |
 
 ### Güvenlik davranışları
 
@@ -457,7 +459,7 @@ derlenebilir (`firmware/` içinden):
 prjMakefilesGenerator.sh MotorTest.X@default && make -C MotorTest.X CONF=default build
 ```
 
-Bellek kullanımı: program 2162 / 8192 kelime (%26,4), RAM 216 / 368 bayt (%58,7). Kod 2048 kelimelik
+Bellek kullanımı: program 2169 / 8192 kelime (%26,5), RAM 216 / 368 bayt (%58,7). Kod 2048 kelimelik
 sayfaya sığmadığı için iki bölüme (psect) ayrılmıştır; sayfa geçen her çağrı `PAGESEL` ile yapılır.
 
 Hex dosyaları repoda tutulmaz; her zaman kaynaktan derlenir.
@@ -702,8 +704,8 @@ adları **doğrulanmadı**.
 | Potentiometers | Pot 1 çıkışı | RA0/AN0 (2) | NTC yerine. 0–5 V arası; orta konum ≈ ham 127 (~25 °C) |
 | Push Buttons | Buton 1 | RB0/INT (33) | Acil stop; **aktif-yüksek** olmalı |
 | Push Buttons | Buton 2 | RB1 (34) | Yön değiştirme; **aktif-yüksek** olmalı |
-| LEDs | LED 1 / 2 / 3 | RD2 (21), RD3 (22), RD4 (27) | Kırmızı / yeşil / sarı durum LED'leri |
-| LEDs | LED 4 / 5 | RD0 (19), RD1 (20) | IN1 / IN2 yön pinlerini görmek için |
+| LEDs | LED 1 / 2 / 3 / 4 | RD2 (21), RD3 (22), RD4 (27), RD5 (28) | Kalp atışı / kırmızı / sarı / yeşil |
+| LEDs | LED 5 / 6 | RD0 (19), RD1 (20) | IN1 / IN2 yön pinlerini görmek için |
 | DC Motor | PWM / yön girişleri | RC2 (17), RD0 (19), RD1 (20) | H köprülü motor; giriş adları ve pin eşleşmesi **doğrulanmadı** |
 | MPU6050 | SDA / SCL | RC4 (23) / RC3 (18) | Adres 0x68 (AD0 düşük); yalnız ham değerler |
 
@@ -727,13 +729,14 @@ PWM'i görmek için **Modules → Oscilloscope** kullanılabilir.
 
 | Gözlem | Beklenen |
 |---|---|
-| Bağlanınca | Akış başlar; PIC'i resetleyince `$I,MOTOR TEST v0.3` görülür |
+| Simülasyon başlayınca | RD2 LED'i 1 Hz yanıp söner (her durumda sürer); bağlantı yokken kırmızı (RD3) de 1 Hz, sarı (RD4) yanık |
+| Bağlanınca | Akış başlar; PIC'i resetleyince `$I,MOTOR TEST v0.3` görülür; MPU6050 çalışıyorsa yeşil (RD5) yanar, sarı söner |
 | MPU6050 parçası yoksa | ss `11` "sensör yok", `$V` sıfır, I2C sayacı her saniye artar (çalışma sürer) |
 | MPU6050 parçası varsa | Sensör var bayrağı ve ham ivme değerleri. PICSimLab'ın PIC16F877A için MSSP I2C master modunu desteklediği **doğrulanmadı**; desteklemiyorsa sensör yok davranışı görülür |
 | Hız ve yön komutu | `$K` yanıtları; IN1/IN2 LED'leri yöne göre yanar; RC2'de PWM, DC Motor parçası döner |
 | Potansiyometreyi çevirmek | `ttt` değişir; üst bölgede (≥ 196) uyarı, ≥ 217'de kritik |
-| Buton 1 | Acil stop: ss `40`, kırmızı LED sürekli; `$R` ile açılır |
-| Arayüzü kapatmak | 1 s sonra ss `20`, kırmızı LED 1 Hz |
+| Buton 1 | Acil stop: ss `40`, kırmızı LED (RD3) sürekli, RD2 yanıp sönmeye devam eder; `$R` ile açılır |
+| Arayüzü kapatmak | 1 s sonra ss `20`, kırmızı LED (RD3) 1 Hz |
 
 ### 8.6 Sık sorunlar
 
@@ -767,13 +770,13 @@ pingi aç/kapat), `ham`, `ozet`, `q`.
 | # | Adım | Beklenen | Görülmezse |
 |---|---|---|---|
 | 1 | Yükleme (bölüm 6) | Write ve Verify başarılı | Bağlantı, besleme, MCLR pull-up |
-| 2 | Açılış, PC bağlı değil | İlk 1 s kırmızı sönük; sonra bağlantı koptu: kırmızı 1 Hz, sarı yanık; IN1 = IN2 = 0, ENA = 0 V | Kristal ve kondansatörleri, MCLR, VDD/VSS; kırmızı sürekliyse RB0 pull-down |
+| 2 | Açılış, PC bağlı değil | RD2 "sistem çalışıyor" LED'i 1 Hz yanıp söner (500 ms / 500 ms); ilk 1 s kırmızı (RD3) sönük; sonra bağlantı koptu: kırmızı 1 Hz, sarı (RD4) yanık; MPU6050 varsa yeşil (RD5) ilk 1 s yanar; IN1 = IN2 = 0, ENA = 0 V | RD2 hiç yanıp sönmüyorsa firmware çalışmıyor: kristal ve kondansatörleri, MCLR, VDD/VSS, yükleme; kırmızı sürekliyse RB0 pull-down |
 | 3 | UART | Monitörde `$I`, saniyede ~100 `$V`; ping açıkken ss `00`/`11`; `ping` kapatılınca ~1 s'de ss `20`; `s 128` → `$K,S`; 1 dakikada sağlama hatası 0 | TX/RX çaprazlığı, GND, port, baud 38400, 5 V TTL |
 | 4 | ADC (NTC) | Oda sıcaklığında ham ≈ 127; ısıtınca değişir | AO → AN0; 0/255'te sabitse modül beslemesi; gürültülüyse AN0–GND 100 nF |
 | 5 | I2C (MPU6050) | Sensör var bayrağı; düz dururken Z ≈ +1,00 g (`0x2000`), X/Y ≈ 0; eğince eksenler değişir; kablo çekilince ss `11`, takınca ≤ 1 s'de geri gelir | SDA/SCL yer değişimi, AD0 = GND, modül beslemesi, pull-up'lar |
 | 6 | PWM (motorsuz) | `s 64` + `d f`: RC2'de 15,6 kHz, ortalama ≈ 1,25 V; `s 255` → hız 204 (≈ 4,0 V); `d r` rampa → 200 ms → yön pinleri değişir | Yön DUR iken hız 0 tutulur; ss acil stop / kritik mi |
 | 7 | Motor | Düşük hızdan başlayarak döner; dönerken `d r` önce durur sonra ters kalkar; `x` hızlı fren, `s` → `$N,3`; `r` sonrası yeni komutla kalkar; ping kesilince rampayla durur | L298N beslemesi, ENA jumper'ı, OUT1/OUT2; yön tersse motor uçları |
-| 8 | Butonlar ve LED'ler | RB0: anında fren, ss `40`; basılıyken `r` → `$N,3`; PC yokken bırak + 2 s basılı tut → kilit açılır; RB1 bir basışta tek yön değişimi; LED öncelikleri bölüm 3'teki gibi | Pull-down'lar; RB0 kendiliğinden tetikleniyorsa RB0–GND 100 nF |
+| 8 | Butonlar ve LED'ler | RB0: anında fren, ss `40`, kırmızı sürekli, RD2 yanıp sönmeye devam eder; basılıyken `r` → `$N,3`; PC yokken bırak + 2 s basılı tut → kilit açılır; RB1 bir basışta tek yön değişimi; LED öncelikleri bölüm 3'teki gibi | Pull-down'lar; RB0 kendiliğinden tetikleniyorsa RB0–GND 100 nF |
 | 9 | Gürültü | Motor 204'te 2 dakika, birkaç yön değişimi: `$E` sayaçları artmaz, `$I` tekrar gelmez | Aşağıdaki öneriler |
 
 `$I` paketinin tekrar gelmesi PIC'in resetlendiği anlamına gelir (besleme çökmesi veya gürültü).
@@ -799,16 +802,16 @@ derlenip yüklenir ve testler çalıştırılır; `tests/firmware/test_safety.sh
 
 | Sabit | Satır | Şimdiki | Ne zaman değişir |
 |---|---|---|---|
-| `TEMP_RISES_WITH_ADC` | ~295 | 1 | NTC ısınınca ham değer azalıyorsa 0 |
-| `OVERTEMP_WARN_RAW` | ~306 (yön 0: ~311) | 196 (59) | Ölçülen uyarı sıcaklığının ham değeri |
-| `OVERTEMP_CRIT_RAW` | ~307 (yön 0: ~312) | 217 (38) | Ölçülen kritik sıcaklığın ham değeri |
-| `TEMP_HYST` | ~304 | 8 | Ham değer gürültülüyse artırılır |
-| `PWM_MAX` | ~322 | 204 (%80) | Motor ısınıyorsa azaltılır |
-| `RAMP_STEP` | ~324 | 4 (0 → 204: 0,5 s) | Kalkışta besleme çöküyorsa azaltılır |
-| `DIR_WAIT_TICKS` | ~325 | 20 (200 ms) | Motor yön değişiminde hâlâ dönüyorsa artırılır |
-| `ESTOP_HOLD_TICKS` | ~339 | 200 (2 s) | Yerel kilit açma süresi |
-| `BTN_STABLE` | ~341 | 3 (30 ms) | Buton zıplaması uzunsa artırılır |
-| `RACE_DEMO` | ~302 | 0 | Değiştirilmez (yalnızca test varyantı) |
+| `TEMP_RISES_WITH_ADC` | ~297 | 1 | NTC ısınınca ham değer azalıyorsa 0 |
+| `OVERTEMP_WARN_RAW` | ~308 (yön 0: ~313) | 196 (59) | Ölçülen uyarı sıcaklığının ham değeri |
+| `OVERTEMP_CRIT_RAW` | ~309 (yön 0: ~314) | 217 (38) | Ölçülen kritik sıcaklığın ham değeri |
+| `TEMP_HYST` | ~306 | 8 | Ham değer gürültülüyse artırılır |
+| `PWM_MAX` | ~324 | 204 (%80) | Motor ısınıyorsa azaltılır |
+| `RAMP_STEP` | ~326 | 4 (0 → 204: 0,5 s) | Kalkışta besleme çöküyorsa azaltılır |
+| `DIR_WAIT_TICKS` | ~327 | 20 (200 ms) | Motor yön değişiminde hâlâ dönüyorsa artırılır |
+| `ESTOP_HOLD_TICKS` | ~341 | 200 (2 s) | Yerel kilit açma süresi |
+| `BTN_STABLE` | ~343 | 3 (30 ms) | Buton zıplaması uzunsa artırılır |
+| `RACE_DEMO` | ~304 | 0 | Değiştirilmez (yalnızca test varyantı) |
 
 PC tarafında: NTC β ve R25 değerleri (Ayarlar sekmesi), ivme ölçeği 8192 LSB/g, test sınırları.
 
@@ -840,13 +843,13 @@ tests/firmware/test_protocol.sh
 
 | Betik | Kontrol | Kapsam |
 |---|---|---|
-| `test.sh` | 5 | Kırmızı LED 1 Hz yanıp sönme aralığı (500 ms ± 0,5 ms) |
+| `test.sh` | 5 | Kırmızı LED (RD3) ve RD2 kalp atışı: birlikte 1 Hz, aralık 500 ms ± 0,5 ms |
 | `test_uart.sh` | 11 | USART alım/gönderim, `$I`, gürültülü alım, OERR/FERR kurtarma |
 | `test_timer_adc.sh` | 16 | Timer1 periyodu (UART yükü altında 300 periyotta 0 çevrim sapma), ADC, LED zamanlaması |
 | `test_motor.sh` | 17 | PWM periyodu ve görev, rampa süreleri, PWM_MAX, güvenli yön değişimi, yön butonu |
 | `test_i2c.sh` | 25 | MSSP ayarları, sensör yokken zaman aşımı ve yeniden deneme, hat kurtarma, yazmaç seviyesinde sahte MPU6050 ile başlatma sırası ve veri |
 | `test_protocol.sh` | 36 | Komutlar, bütün `$N` kodları, acil stop, bağlantı bekçisi, TX tamponu taşması, tick kaçırmama |
-| `test_safety.sh` | 39 | RB0 acil stop gecikmesi, kilit, zıplama, yerel açma, yarış durumu taraması, sıcaklık uyarı/kritik/histerezis, LED öncelikleri, ters NTC yönü |
+| `test_safety.sh` | 39 | RB0 acil stop gecikmesi, kilit, zıplama, yerel açma, yarış durumu taraması, sıcaklık uyarı/kritik/histerezis, LED öncelikleri, her durumda (acil stop dahil) 1 Hz kalp atışı, ters NTC yönü |
 | **Toplam** | **149** | |
 
 Simülatörde test edilemeyenler (bölüm 9'da devrede kontrol edilir): gerçek I2C elektriği ve MPU6050

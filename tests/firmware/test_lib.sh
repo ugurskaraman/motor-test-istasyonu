@@ -121,17 +121,17 @@ finish() {   # $1 = test adı (ekrana)
     fi
 }
 
-# LED testi: PORTD'ye her yazmada durup RD2'yi ve iki yazma arası süreyi okur.
-# İlk yazma başlangıçtaki 'movwf PORTD' (RD2 = 0); sonrakiler 500 ms
-# görevindeki toggle'lardır. RD2 her seferinde değişmeli ve aralık
-# MIN..MAX ms olmalı. (İlk toggle aralığı açılışı da içerdiği için atlanır.)
-# Kırmızı LED (RD2) değişimlerini ölçer. Firmware PORTD'yi her 10 ms yazdığı
-# için (LED'ler her tick yeniden hesaplanır) değer koşullu veri kesme noktası
-# kullanılır: önce ilk yazma (başlangıç, RD2 = 0), sonra sırayla PORTD =
-# LED_ON_VAL (kırmızı yandı) ve LED_OFF_VAL (söndü) yazmaları. Simülatörde
-# PC ve sensör yok: bağlantı koptu (kırmızı 1 Hz) + sensör yok (sarı RD4
-# sürekli yanık) -> 0x14 / 0x10. Motor pinleri bu testlerde 0.
-LED_ON_VAL=${LED_ON_VAL:-20}     # 0x14: RD4 sarı + RD2 kırmızı
+# LED testi: kırmızı LED (RD3) ve kalp atışı LED'inin (RD2) değişimlerini ve
+# iki değişim arası süreyi ölçer. Firmware PORTD'yi her 10 ms yazdığı için
+# (LED'ler her tick yeniden hesaplanır) değer koşullu veri kesme noktası
+# kullanılır: önce ilk yazma (başlangıç, hepsi 0), sonra sırayla PORTD =
+# LED_ON_VAL ve LED_OFF_VAL yazmaları. Simülatörde PC ve sensör yok:
+# bağlantı koptu (kırmızı 1 Hz) + sensör yok (sarı RD4 sürekli yanık). Kalp
+# atışı da aynı 500 ms fazından sürüldüğü için kırmızıyla AYNI yazmada
+# değişmeli -> 0x1C / 0x10. Her durmada RD3 değişmeli, RD2 = RD3 olmalı ve
+# aralık MIN..MAX ms olmalı (ilk aralık açılışı içerdiği için atlanır).
+# Motor pinleri bu testlerde 0.
+LED_ON_VAL=${LED_ON_VAL:-28}     # 0x1C: RD4 sarı + RD3 kırmızı + RD2 kalp atışı
 LED_OFF_VAL=${LED_OFF_VAL:-16}   # 0x10: RD4 sarı
 check_led() {   # $1 = toggle sayısı, $2 = min ms, $3 = max ms
     local n=$1 min=$2 max=$3 i out
@@ -154,7 +154,7 @@ check_led() {   # $1 = toggle sayısı, $2 = min ms, $3 = max ms
     run_mdb "$WORK/led_cmds.txt" "$WORK/led_mdb.log"
 
     out=$(awk -v toggles="$n" -v min="$min" -v max="$max" '
-        /^PORTD=/ { v = substr($0, 7) + 0; bit[k++] = int(v / 4) % 2 }
+        /^PORTD=/ { v = substr($0, 7) + 0; hb[k] = int(v / 4) % 2; bit[k++] = int(v / 8) % 2 }
         /^Stopwatch cycle count/ {
             match($0, /\(([0-9.]+) (ms|s|µs)\)/)
             split(substr($0, RSTART + 1, RLENGTH - 2), p, " ")
@@ -163,11 +163,11 @@ check_led() {   # $1 = toggle sayısı, $2 = min ms, $3 = max ms
         }
         END {
             if (k != toggles + 1) { printf "  [HATA] beklenen %d PORTD okuması, bulunan %d\n", toggles + 1, k; exit 1 }
-            fail = (bit[0] != 0)
-            printf "  %s Başlangıç: RD2=%d\n", (bit[0] == 0 ? "[OK]  " : "[HATA]"), bit[0]
+            fail = (bit[0] != 0 || hb[0] != 0)
+            printf "  %s Başlangıç: RD3 (kırmızı)=%d, RD2 (kalp atışı)=%d\n", (fail ? "[HATA]" : "[OK]  "), bit[0], hb[0]
             for (i = 1; i <= toggles; i++) {
-                ok = (bit[i] != bit[i-1])
-                line = sprintf("Toggle %d: RD2=%d", i, bit[i])
+                ok = (bit[i] != bit[i-1] && hb[i] == bit[i])
+                line = sprintf("Toggle %d: RD3=%d, RD2=%d", i, bit[i], hb[i])
                 if (i >= 2) {
                     line = line sprintf(", aralık=%.3f ms", ms[i-1])
                     if (ms[i-1] < min || ms[i-1] > max) ok = 0
