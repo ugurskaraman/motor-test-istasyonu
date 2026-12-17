@@ -37,7 +37,7 @@
 ;   - USART alımı ve gönderimi kesmeyle halka tamponlar üzerinden yapılır
 ;     (RX 32 bayt Bank 1, TX 64 bayt Bank 2). Ana döngü UART'ı hiç beklemez.
 ;
-; Protokol (ayrıntı: docs/PROTOCOL.md):  $<tip>[,alan...]*<CS>\r\n
+; Protokol (ayrıntı: README.md bölüm 4):  $<tip>[,alan...]*<CS>\r\n
 ;   CS = '$' ile '*' arasındaki karakterlerin XOR'u, 2 hane büyük harf hex.
 ;   PC -> PIC : $S,ddd  $D,F|R|S  $X  $R  $P      (yanıt $K,<tip> / $N,<kod>)
 ;   PIC -> PC : $V (100 Hz)  $T (10 Hz)  $E (1 Hz)  $I (açılış)
@@ -359,7 +359,7 @@ CONFIG_VAL  EQU 0x03        ; DLPF ~44 Hz
 ACCEL_CONFIG_VAL EQU 0x08   ; AFS_SEL = 1 -> ±4 g (8192 LSB/g)
 ACCEL_BYTES EQU 6           ; X_H, X_L, Y_H, Y_L, Z_H, Z_L
 
-; --- Protokol (bkz. bölüm 3k ve PROTOCOL.md) -------------------------------
+; --- Protokol (bkz. bölüm 3k ve README.md bölüm 4) -------------------------------
 PKT_MAX     EQU 16          ; '$' ile '*' arası en fazla 16 karakter
 P_BEKLE     EQU 0           ; ayrıştırıcı: '$' bekleniyor
 P_GOVDE     EQU 1           ; ayrıştırıcı: '*'e kadar gövde toplanıyor

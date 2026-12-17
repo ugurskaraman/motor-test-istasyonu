@@ -4,7 +4,7 @@
 Çalıştırma:  python main.py            (gui klasöründen)
 Mimari:
   link.py        seri port / sanal cihaz, ayrı iş parçacığı, ping, komut + onay/tekrar
-  protocol.py    paket oluşturma / ayrıştırma (PROTOCOL.md)
+  protocol.py    paket oluşturma / ayrıştırma (README.md bölüm 4)
   sim_device.py  kart olmadan PIC taklidi ("Sanal cihaz" portu)
   test_runner.py otomatik test      health.py  sağlık takibi      settings.py  ayarlar
   widgets/       arayüz parçaları   style.qss  tema

@@ -6,7 +6,7 @@ NTC bölücü (10k NTC + 10k seri direnç), ADC 8 bit (ADRESH, 0-255):
   TEMP_RISES_WITH_ADC = False : NTC altta. Isınınca AO düşer. R_ntc = Rs·adc/(255 − adc)
 Beta denklemi:  1/T = 1/T25 + ln(R/R25)/β   (T kelvin, T25 = 298.15 K)
 
-Firmware ile aynı yönü kullanmak şarttır (PROTOCOL.md 8a).
+Firmware ile aynı yönü kullanmak şarttır (README.md bölüm 3, aşırı sıcaklık).
 """
 from __future__ import annotations
 

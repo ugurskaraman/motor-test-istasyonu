@@ -8,6 +8,7 @@
 #   DFP=/Applications/microchip/mplabx/vX.YY/packs/Microchip/PIC16Fxxx_DFP/<sürüm>/xc8 ./build.sh
 # Derleme anı seçenekleri ve ayrı çıktı klasörü (ör. ters yönlü NTC denemesi):
 #   OUT_DIR=build/ntc0 EXTRA_ASFLAGS="-DTEMP_RISES_WITH_ADC=0" ./build.sh
+# Derleme, MPLAB X projesi ve PIC'e yükleme: README.md bölüm 5 ve 6.
 #==============================================================================
 set -euo pipefail
 

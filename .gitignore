@@ -27,3 +27,6 @@ gui/ayarlar.json
 # İşletim sistemi
 .DS_Store
 Thumbs.db
+
+# Yerel notlar (repoya girmez)
+CLAUDE.md

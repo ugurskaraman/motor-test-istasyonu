@@ -1,4 +1,4 @@
-"""protocol.py birim testleri: PROTOCOL.md örnekleri, bozuk ve yarım paketler."""
+"""protocol.py birim testleri: README.md protokol örnekleri, bozuk ve yarım paketler."""
 import re
 from pathlib import Path
 
@@ -7,7 +7,7 @@ import pytest
 import protocol as p
 from protocol import ParseError, StreamParser
 
-DOC = Path(__file__).resolve().parents[2] / "docs" / "PROTOCOL.md"
+DOC = Path(__file__).resolve().parents[2] / "README.md"
 
 
 def doc_packets():
@@ -15,7 +15,7 @@ def doc_packets():
     return sorted(set(re.findall(r"\$[A-Z](?:,[^*$`\n]*)?\*[0-9A-Fa-f]{2}", text)))
 
 
-# --- PROTOCOL.md'deki her örnek paket ------------------------------------
+# --- README.md'deki her örnek paket ------------------------------------
 EXPECT_ERROR = {"$Q*51": "unknown", "$S,300*4C": "format"}
 
 

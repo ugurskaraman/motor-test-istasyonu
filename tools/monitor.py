@@ -2,7 +2,7 @@
 """Motor Test İstasyonu - laboratuvar seri monitörü.
 
 Python arayüzü hazır olmadan gerçek devreyi denemek için küçük bir komut
-satırı aracı. Protokolün ayrıntısı: docs/PROTOCOL.md (v0.3).
+satırı aracı. Protokolün ayrıntısı: README.md bölüm 4 (v0.3).
 
 Kurulum:   pip3 install pyserial
 Kullanım:  python3 tools/monitor.py              (portları listeler, sorar)

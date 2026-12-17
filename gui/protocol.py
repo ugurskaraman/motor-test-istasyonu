@@ -1,4 +1,4 @@
-"""Motor Test İstasyonu – seri protokol (docs/PROTOCOL.md v0.3 ile birebir).
+"""Motor Test İstasyonu – seri protokol (README.md bölüm 4, protokol v0.3 ile birebir).
 
 Paket biçimi:  $<tip>[,alan1,alan2,...]*<CS>\\r\\n
 CS = '$' ile '*' ARASINDAKİ karakterlerin XOR'u, 2 haneli hex.
@@ -44,7 +44,7 @@ STATUS_LEVEL = {
 }
 DIR_TEXT = {"F": "İleri", "R": "Geri", "S": "Dur (serbest)", "B": "FREN"}
 
-# Firmware sıcaklık eşikleri (ham ADC; firmware/src/main.asm bölüm 3e, docs/PROTOCOL.md 8a)
+# Firmware sıcaklık eşikleri (ham ADC; firmware/src/main.asm bölüm 3e, README.md bölüm 3)
 # TEMP_RISES_WITH_ADC -> (uyarı, kritik, çıkış)
 TEMP_THRESHOLDS_RAW = {True: (196, 217, 188), False: (59, 38, 67)}
 

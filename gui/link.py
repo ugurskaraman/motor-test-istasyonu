@@ -5,7 +5,7 @@ seri portu beklemez. Olaylar dinleyicilere (listener) bildirilir. Dinleyiciler I
 iş parçacığında çağrılır: arayüz bunları bir kuyruğa koyup kendi zamanlayıcısıyla
 boşaltır (main.py), testler ise doğrudan kullanır. Qt'ye bağımlılık yoktur.
 
-Komut akışı (PROTOCOL.md bölüm 4 ve 9):
+Komut akışı (README.md bölüm 4.4 ve 4.7):
   gönder -> $K,<tip> bekle (100 ms) -> gelmezse veya $N,1 gelirse tekrar gönder
   (en fazla 3 tekrar) -> yine olmazsa hata. $N,2/3/4 tekrar edilmez (tekrar
   göndermek sonucu değiştirmez), anlamıyla birlikte hemen bildirilir.
