@@ -52,7 +52,6 @@ class LogPanel(QWidget):
         # cmd: gönderilen deneme / zaman aşımı veya $N,1 tekrarı / başarısız komut
         # nak: PIC ret yanıtları 1 sağlama, 2 bilinmeyen, 3 kilitli, 4 biçim
         # e_*: PIC'in $E sayaçları aa/bb/cc/dd (Δ = son 1 s artışı)
-        # sens: 2 s'den kısa MPU6050 kesintisi sayısı (günlüğe yazılmaz) ve atılan $V
         rows = [
             ("rate", "Paket/s"),
             ("cs", "Sağlama hatası (PC)"),
@@ -63,7 +62,6 @@ class LogPanel(QWidget):
             ("e_uart", "PIC UART hatası"),
             ("e_i2c", "PIC I2C hatası"),
             ("e_tx", "PIC TX atlanan"),
-            ("sens", "Sensör kesintisi"),
         ]
         for i, (k, t) in enumerate(rows):
             lt = label(t, "hint")

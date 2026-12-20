@@ -178,42 +178,9 @@ def test_silent_device_goes_stale_and_recovers(link):
 
 
 def test_sensor_fail_status(link):
-    """Kalıcı arıza: ilk 2 s gizlenir (kısa kesinti olabilir), sonra ss 11 / sensör yok."""
-    seen_v = []
-    link.add_listener(lambda k, *a: k == "packet" and isinstance(a[0], p.VPacket) and seen_v.append(a[0]))
     link.sim_faults.sensor_fail = True
-    t0 = time.monotonic()
-    assert wait_for(lambda: link.last_t_raw is not None and not link.last_t_raw.sensor_ok)
-    n_v = len(seen_v)
-    time.sleep(max(0.0, 1.6 - (time.monotonic() - t0)))
-    assert link.last_t.sensor_ok and link.last_t.status != "11"      # henüz gizli
     assert wait_for(lambda: link.last_t.status == "11" and not link.last_t.sensor_ok)
-    assert time.monotonic() - t0 > 2.0
-    assert link.sensor.lost
-    assert len(seen_v) - n_v <= 2 and all((v.x, v.y, v.z) != (0, 0, 0) for v in seen_v)
     link.sim_faults.sensor_fail = False
-    assert wait_for(lambda: link.last_t.sensor_ok and not link.sensor.lost)
-
-
-def test_sensor_glitches_hidden(link):
-    """Ara ara 1 s'lik kesintiler: gösterilen $T hep sensör var, sıfır $V dinleyiciye ulaşmaz,
-    kesintiler sayılır."""
-    shown_t, vs = [], []
-
-    def lis(kind, *a):
-        if kind == "packet" and isinstance(a[0], p.TPacket):
-            shown_t.append(a[0])
-        elif kind == "packet" and isinstance(a[0], p.VPacket):
-            vs.append(a[0])
-    link.add_listener(lis)
-    link.sim_faults.sensor_glitch = True
-    try:
-        assert wait_for(lambda: link.sensor.glitches >= 2, timeout=12.0)
-    finally:
-        link.sim_faults.sensor_glitch = False
-    assert all(t.sensor_ok and t.status != "11" for t in shown_t)
-    assert all((v.x, v.y, v.z) != (0, 0, 0) for v in vs)
-    assert link.sensor.dropped_v >= 150 and not link.sensor.lost
 
 
 def test_overheat_model_thresholds():

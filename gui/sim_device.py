@@ -21,8 +21,6 @@ Arıza senaryoları (SimFaults, arayüzden açılıp kapatılır):
   unbalance (0-1)  : dengesizlik, dönme frekansında güçlü sinüs (FFT'de tepe)
   overheat         : aşırı ısınma, sıcaklık uyarı ve kritik eşiklere tırmanır
   sensor_fail      : MPU6050 cevap vermiyor ($V sıfır, ss 11, I2C hata sayacı)
-  sensor_glitch    : gürültülü I2C, ara ara tek okuma hatası: firmware gibi 1 s sensör yok
-                     (ss 11, $V sıfır), sonra yeniden dener; 1,5-4 s'de bir tekrarlar
   line_noise       : hat gürültüsü, iki yönde de rastgele bozuk bayt
   rx_cut           : PC -> PIC hattı kopuk (PIC PC'yi duymaz, bekçi devreye girer)
   silent           : PIC hiçbir şey göndermez (kablo çıktı / PIC takıldı)
@@ -62,7 +60,6 @@ class SimFaults:
     unbalance: float = 0.0
     overheat: bool = False
     sensor_fail: bool = False
-    sensor_glitch: bool = False
     line_noise: bool = False
     rx_cut: bool = False
     silent: bool = False
@@ -99,8 +96,6 @@ class SimDevice:
         self.link_lost = False
         self.temp_state = "normal"      # normal / warn / crit
         self.cs_err = self.uart_err = self.i2c_err = self.tx_drop = 0
-        self.glitch_down = 0            # kalan sensör-yok tick'i (firmware 1 s yeniden dener)
-        self.glitch_next = 150          # sonraki tek I2C hatasına kalan tick
         self.parser.reset()
         # fiziksel durum
         if not hasattr(self, "temp_c"):
@@ -212,13 +207,12 @@ class SimDevice:
             self._temp_update()
         self._motor_update()
         self._physics()
-        self._glitch_update()
         # telemetri
         self.emit(p.body_v(*self._accel()))
         if n % 10 == 5:
             self.emit(self._t_body())
         if n % 100 == 55:
-            if self.sensor_down():
+            if f.sensor_fail:
                 self.i2c_err += 1
             self.emit(p.body_e(self.cs_err, self.uart_err, self.i2c_err, self.tx_drop))
 
@@ -278,13 +272,13 @@ class SimDevice:
             return "10"
         if self.link_lost:
             return "20"
-        if self.sensor_down():
+        if self.faults.sensor_fail:
             return "11"
         return f"{self.state:02d}"
 
     def _t_body(self) -> str:
         flags = 0
-        if not self.sensor_down():
+        if not self.faults.sensor_fail:
             flags |= p.FLAG_SENSOR_OK
         if self.link_lost:
             flags |= p.FLAG_LINK_LOST
@@ -314,21 +308,8 @@ class SimDevice:
         raw = celsius_to_adc(self.temp_c, rises_with_adc=self.rises) + self.rnd.gauss(0, 0.6)
         return int(min(255, max(0, round(raw))))
 
-    def sensor_down(self) -> bool:
-        return self.faults.sensor_fail or self.glitch_down > 0
-
-    def _glitch_update(self):
-        if self.glitch_down > 0:
-            self.glitch_down -= 1
-        if not self.faults.sensor_glitch:
-            return
-        self.glitch_next -= 1
-        if self.glitch_next <= 0:
-            self.glitch_down = 100                         # firmware: 1 s sonra yeniden dene
-            self.glitch_next = self.rnd.randint(150, 400)
-
     def _accel(self):
-        if self.sensor_down():
+        if self.faults.sensor_fail:
             return (0, 0, 0)
         g = self.rnd.gauss
         r = self.rpm_frac

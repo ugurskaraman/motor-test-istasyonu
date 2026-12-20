@@ -168,7 +168,6 @@ class SimPanel(Card):
         self.checks = {}
         # overheat: uyarı (~55 °C) ve kritik (~70 °C) eşiklerine tırmanır
         # sensor_fail: $V sıfır, ss 11, I2C hata sayacı artar
-        # sensor_glitch: 1,5-4 s'de bir 1 s'lik kesinti (gerçek motordaki I2C gürültüsü)
         # line_noise: iki yönde bozuk bayt -> sağlama hataları, $N,1, tekrarlar
         # rx_cut: PIC PC'yi duymaz -> komutlar yanıtsız, 1 s sonra bekçi motoru durdurur
         # silent: PIC hiç göndermez (kablo çıktı) -> arayüz 1 s'de fark eder
@@ -176,7 +175,6 @@ class SimPanel(Card):
         items = [
             ("overheat", "Aşırı ısınma"),
             ("sensor_fail", "Sensör arızası"),
-            ("sensor_glitch", "Sensör kesintileri"),
             ("line_noise", "Hat gürültüsü"),
             ("rx_cut", "PC→PIC kopuk"),
             ("silent", "PIC sessiz"),

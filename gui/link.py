@@ -26,7 +26,6 @@ from enum import Enum
 from typing import Callable, Optional
 
 import protocol as p
-from sensor_gate import SensorGate
 from sim_device import SIM_PORT, SimFaults, SimSerial
 
 ACK_TIMEOUT = 0.100
@@ -162,9 +161,7 @@ class Link:
         self.auto_reconnect = True
         self.sim_faults = SimFaults()         # sanal cihaz arızaları bağlantılar arasında kalır
         self.sim_kwargs: dict = {}
-        self.last_t: Optional[p.TPacket] = None   # süzülmüş (sensor_gate.view)
-        self.last_t_raw: Optional[p.TPacket] = None
-        self.sensor = SensorGate()
+        self.last_t: Optional[p.TPacket] = None
 
     # --- dinleyiciler ----------------------------------------------------
     def add_listener(self, fn: Callable):
@@ -206,8 +203,7 @@ class Link:
         self.disconnect()
         self.port_name = port
         self.firmware = ""
-        self.last_t = self.last_t_raw = None
-        self.sensor.reset()
+        self.last_t = None
         self.stats = LinkStats()
         self._stop.clear()
         self._set_state(LinkState.CONNECTING, port)
@@ -348,15 +344,7 @@ class Link:
                 self._log("ok", "PIC'ten paket akışı yeniden başladı")
             self._got_packet = True
             self._set_state(LinkState.CONNECTED, "paket akıyor")
-        if isinstance(pkt, p.VPacket):
-            # Sensör kesintisinde gelen sıfır örnekler hiçbir dinleyiciye gitmez
-            # (grafik, FFT, otomatik test, sağlık). Bağlantı canlılığı yukarıda sayıldı.
-            if not self.sensor.v_valid(pkt):
-                return
-        elif isinstance(pkt, p.TPacket):
-            self.last_t_raw = pkt
-            self.sensor.update(pkt, now)
-            pkt = self.sensor.view(pkt)        # kısa sensör kesintisi gizlenir
+        if isinstance(pkt, p.TPacket):
             self.last_t = pkt
         elif isinstance(pkt, p.IPacket):
             self.firmware = pkt.text

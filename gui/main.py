@@ -297,8 +297,7 @@ class MainWindow(QMainWindow):
                 self.logp.add(ST_LOG_LEVEL[t.status], f"Durum {t.status}: {t.status_text}")
             else:
                 self.logp.add("ok", f"Durum {t.status}: {t.status_text} (önceki: {p.STATUS_TEXT.get(prev.status)})")
-        for bit, on, off, lvl in ((p.FLAG_SENSOR_OK, "MPU6050 sensörü yeniden çalışıyor",
-                                   "MPU6050 sensörü 2 s'den uzun süredir yok!", "warn"),
+        for bit, on, off, lvl in ((p.FLAG_SENSOR_OK, "MPU6050 sensörü çalışıyor", "MPU6050 sensörü yok!", "warn"),
                                   (p.FLAG_LINK_LOST, "PIC bağlantı kopması bildirdi (bekçi motoru durdurdu)",
                                    "PIC bağlantıyı yeniden görüyor – motor yeniden başlatılmalı", "warn"),
                                   (p.FLAG_ESTOP, "ACİL STOP KİLİDİ kuruldu", "Acil stop kilidi açıldı", "alarm")):
@@ -346,10 +345,6 @@ class MainWindow(QMainWindow):
         else:
             self.logp.set_val("rate", "—")
         self._prev_rx = st.rx_packets
-        sg = self.link.sensor
-        # Kısa (< 2 s) MPU6050 kesintileri günlüğe tek tek yazılmaz, burada sayılır.
-        self.logp.set_val("sens", f"{sg.glitches}  ({sg.dropped_v} $V atıldı)",
-                          "alarm" if sg.lost else ("warn" if sg.glitches else None))
         self.logp.set_val("cs", f"{st.checksum_errors}", "warn" if st.checksum_errors else None)
         self.logp.set_val("fmt", f"{st.format_errors}", "warn" if st.format_errors else None)
         self.logp.set_val("cmd", f"{st.cmd_sent} / {st.cmd_retries} / {st.cmd_failed}",
