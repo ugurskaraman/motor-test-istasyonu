@@ -230,6 +230,10 @@ kopukken yön butonu yön değiştirebilir, hız 0 olduğu için motor dönmez.
 **Sensör arızası.** Her I2C beklemesi zaman aşımlıdır; sensör cevap vermezse `$V` sıfır gönderilir, ss
 `11`, bayrak bit0 = 0, I2C hata sayacı artar ve sensör her 1 s'de yeniden başlatılmaya çalışılır. SDA 0'da
 takılı kalırsa 9 saat darbesi ve STOP ile hat kurtarılır. Motor ve UART bu sırada normal çalışır.
+Motor dönerken gürültüden kaynaklanan tek okuma hataları da bu yolla 1 s'lik kesinti olarak görünür;
+arayüz bunları süzer: sensör 2 s'den uzun yoksa "sensör yok" der ve günlüğe yazar, daha kısa kesintileri
+"İletişim ve hatalar" panelinde "Sensör kesintisi" sayacında toplar. Sensör yokken gelen ve üç ekseni 0
+olan `$V` örnekleri grafiğe, RMS / tepe / FFT'ye, otomatik teste ve sağlık hesabına katılmaz.
 
 ---
 
@@ -629,7 +633,8 @@ senaryolar:
 |---|---|
 | Dengesizlik kaydırıcısı | Titreşim büyür, FFT'de dönme frekansında tepe. ~%10'da sağlık < %80, ~%20'de < %60, %50 ve üstünde test KALDI |
 | Aşırı ısınma | ~20 s'de uyarı (ss 10, hız %50 ile sınırlı), ~40 s'de kritik (ss 30, motor durur, `$S` → `$N,3`) |
-| Sensör arızası | `$V` sıfır, ss 11, I2C hata sayacı her saniye artar |
+| Sensör arızası | 2 s sonra ss 11, "sensör yok" günlüğe yazılır; I2C hata sayacı her saniye artar; sıfır `$V` atılır |
+| Sensör kesintileri | 1,5–4 s'de bir 1 s'lik kesinti: durum kartı değişmez, "Sensör kesintisi" sayacı artar, grafik sıfıra inmez |
 | Hat gürültüsü | Sağlama hataları sayılır; komutlar `$N,1` veya zaman aşımı sonrası tekrarla geçer |
 | PC → PIC kopuk | Komutlar 4 denemede yanıtsız kalır; 1 s sonra PIC bekçisi motoru durdurur (bit1, ss 20) |
 | PIC sessiz | 1 s'de "PIC yanıt vermiyor"; düzelince akış kendiliğinden döner |

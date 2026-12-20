@@ -59,7 +59,7 @@ def test_gui_smoke(tmp_path, monkeypatch):
     assert w.link.last_t.estop and w.cards.status.value.text() == "ACİL STOP KİLİDİ"
     w.control.unlock.click()
     assert spin(app, 2, lambda: not w.link.last_t.estop)
-    for key in ("sensor_fail", "line_noise", "rx_cut", "silent", "estop_button"):
+    for key in ("sensor_fail", "sensor_glitch", "line_noise", "rx_cut", "silent", "estop_button"):
         w.simpanel.checks[key].setChecked(True)
         spin(app, 1.4)
         w.simpanel.checks[key].setChecked(False)
