@@ -7,7 +7,7 @@
 #   PICAS=/Applications/microchip/xc8/v3.10/pic-as/bin/pic-as ./build.sh
 #   DFP=/Applications/microchip/mplabx/vX.YY/packs/Microchip/PIC16Fxxx_DFP/<sürüm>/xc8 ./build.sh
 # Derleme anı seçenekleri ve ayrı çıktı klasörü (ör. ters yönlü NTC denemesi):
-#   OUT_DIR=build/ntc0 EXTRA_ASFLAGS="-DTEMP_RISES_WITH_ADC=0" ./build.sh
+#   OUT_DIR=build/ntc1 EXTRA_ASFLAGS="-DTEMP_RISES_WITH_ADC=1" ./build.sh
 # Derleme, MPLAB X projesi ve PIC'e yükleme: README.md bölüm 5 ve 6.
 #==============================================================================
 set -euo pipefail
@@ -45,7 +45,7 @@ fi
 # -Wl,-presetVec=0h    : resetVec psect'ini 0x0000'a yerleştir
 # -Wl,-pintVec=4h      : intVec psect'ini 0x0004'e yerleştir
 # -o $OUT/main.hex     : çıktı (yanında .elf, .map, .lst de üretilir)
-# EXTRA_ASFLAGS        : ek seçenekler, ör. -DTEMP_RISES_WITH_ADC=0
+# EXTRA_ASFLAGS        : ek seçenekler, ör. -DTEMP_RISES_WITH_ADC=1
 OUT=${OUT_DIR:-build}
 read -r -a EXTRA <<< "${EXTRA_ASFLAGS:-}"
 mkdir -p "$OUT"

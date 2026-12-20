@@ -42,7 +42,7 @@ import protocol as p
 from units import celsius_to_adc
 
 SIM_PORT = "Sanal cihaz"
-FW_TEXT = "MOTOR TEST v0.3 (SANAL)"
+FW_TEXT = "MOTOR TEST v1.0 (SANAL)"
 
 TICK = 0.010
 RAMP_STEP = 4
@@ -70,7 +70,7 @@ class SimDevice:
     """Zaman adımlı model. tick() her çağrıda 10 ms ilerler; deterministik test edilebilir."""
 
     def __init__(self, faults: SimFaults = None, pwm_max: int = 204,
-                 temp_rises_with_adc: bool = True, seed: int = None, ambient_c: float = 24.0):
+                 temp_rises_with_adc: bool = False, seed: int = None, ambient_c: float = 24.0):
         self.faults = faults or SimFaults()
         self.pwm_max = pwm_max
         self.rises = temp_rises_with_adc

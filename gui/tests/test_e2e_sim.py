@@ -62,7 +62,7 @@ def run_autotest(L, s, timeout=40):
 
 # --------------------------------------------------------------------------
 def test_connect_firmware_and_telemetry_rates(link):
-    assert link.firmware.startswith("MOTOR TEST v0.3")
+    assert link.firmware.startswith("MOTOR TEST v1.0")
     n0 = link.stats.rx_packets
     counts = {}
     link.add_listener(lambda k, *a: k == "packet" and counts.__setitem__(

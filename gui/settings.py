@@ -26,7 +26,7 @@ class Settings:
     beta: float = 3950.0
     r25: float = 10000.0
     r_series: float = 10000.0
-    temp_rises_with_adc: bool = True
+    temp_rises_with_adc: bool = False
     pwm_max: int = 204            # firmware PWM_MAX (lab'da 204 veya 255)
     last_port: str = ""
     auto_reconnect: bool = True

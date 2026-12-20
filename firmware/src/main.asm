@@ -2,7 +2,7 @@
 ; Proje      : Motor Test İstasyonu
 ; MCU        : PIC16F877A, 16 MHz kristal (HS), Fcy = 4 MHz, Tcy = 250 ns
 ; Derleyici  : MPLAB XC8 PIC Assembler (pic-as), XC8 4.00
-; Sürüm      : v0.3
+; Sürüm      : v1.0
 ;
 ; İşlev: PC'den seri port üzerinden DC motorun hız ve yön kontrolü; MPU6050
 ; ile titreşim (ivme), NTC ile sıcaklık ölçümü ve telemetri; acil stop,
@@ -67,7 +67,7 @@
 ;       ADC = 255 x R_sabit / (R_sabit + R_NTC), NTC VDD tarafındaysa
 ;       25 °C -> 127,  55 °C -> 196 (uyarı),  70 °C -> 217 (kritik)
 ;     NTC GND tarafındaysa değerler 255'ten çıkarılır: 59 (uyarı), 38 (kritik).
-;     Yön TEMP_RISES_WITH_ADC ile derleme anında seçilir.
+;     Devrede ölçüldü: ısınınca ADC azalır (TEMP_RISES_WITH_ADC = 0).
 ;     Karşılaştırma tek yoldan yapılır: temp_hot "büyük = sıcak" ölçeğindedir
 ;     (yön 0'da 255 - ortalama), eşikler de aynı ölçeğe çevrilir.
 ;     Histerezis 8 birim ≈ 3-4 °C.
@@ -120,10 +120,10 @@ COUNT_500MS EQU 5           ; 5 x 100 ms = 500 ms
 ADC_ACQ_LOOPS EQU 27        ; ~20 µs kanal hazırlık beklemesi
 
 ; --- Aşırı sıcaklık (3e, bölüm 13d) -----------------------------------------
-; TEMP_RISES_WITH_ADC: 1 = ısınınca ADC artar, 0 = azalır.
+; TEMP_RISES_WITH_ADC: 1 = ısınınca ADC artar, 0 = azalır (devrede ölçüldü: 0).
 ; Derleme komutunda -DTEMP_RISES_WITH_ADC=<0|1> ile de verilebilir.
 #ifndef TEMP_RISES_WITH_ADC
-#define TEMP_RISES_WITH_ADC 1
+#define TEMP_RISES_WITH_ADC 0
 #endif
 ; RACE_DEMO: yalnızca test varyantı (korumasız commit, bölüm 13c); kartta 0.
 #ifndef RACE_DEMO
@@ -200,7 +200,7 @@ NAK_BICIM   EQU 4           ;             biçim hatası
 LEN_V       EQU 22          ; $V,xxxx,yyyy,zzzz*CC\r\n
 LEN_T       EQU 23          ; $T,ttt,hhh,D,ss,ff*CC\r\n
 LEN_E       EQU 19          ; $E,aa,bb,cc,dd*CC\r\n
-LEN_I       EQU 23          ; $I,MOTOR TEST v0.3*CC\r\n
+LEN_I       EQU 23          ; $I,MOTOR TEST v1.0*CC\r\n
 LEN_KN      EQU 9           ; $K,S*CC\r\n  /  $N,1*CC\r\n
 LINK_TIMEOUT EQU 100        ; 1 s geçerli paket yoksa bağlantı kopuk
 TICKS_1S    EQU 100         ; $E periyodu
@@ -2310,7 +2310,7 @@ tx_putc:
     return
 
 ;------------------------------------------------------------------------------
-; 20) Açılış paketi: $I,MOTOR TEST v0.3*CC
+; 20) Açılış paketi: $I,MOTOR TEST v1.0*CC
 ;    Gövde program belleğindeki tablodan okunur (0 = son).
 ;------------------------------------------------------------------------------
 send_info:
@@ -2367,9 +2367,9 @@ msg_table:
     retlw   'T'
     retlw   ' '
     retlw   'v'
-    retlw   '0'
+    retlw   '1'
     retlw   '.'
-    retlw   '3'
+    retlw   '0'
     retlw   0                   ; mesaj sonu
 
 ;==============================================================================

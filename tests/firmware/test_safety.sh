@@ -29,7 +29,8 @@
 #      0 dışına çıkmamalı. Taramanın yarışı gerçekten yakalayabildiği,
 #      önce aynı taramanın korumasız sürümde (-DRACE_DEMO=1: kritik bölge ve
 #      kilit zorlaması yok) ihlal bulmasıyla gösterilir.
-#   4) Aşırı sıcaklık (TEMP_RISES_WITH_ADC = 1): AN0'da sıcaklık rampası.
+#   4) Aşırı sıcaklık, -DTEMP_RISES_WITH_ADC=1 ile ayrı derleme (NTC VDD
+#      tarafında, ısınınca ADC artar): AN0'da sıcaklık rampası.
 #      Tek örneklik sıçrama ortalamayla bastırılıyor; uyarıda hız 102; kritikte
 #      duruş ve $S reddi; histerezis (eşiğin hemen altında durum korunuyor);
 #      soğuyunca motor kendiliğinden kalkmıyor, yeni $S ile kalkıyor;
@@ -40,7 +41,8 @@
 #      koptu -> sıcaklık uyarısı -> kritik -> acil stop; her durumda 1 s'lik
 #      pencerede kırmızının değişim sayısı (0 / 2 = 1 Hz / 8 = 4 Hz), yeşil ve
 #      sarı, ss kodu; RD2 kalp atışı her durumda (acil stop dahil) 1 Hz.
-#   6) TEMP_RISES_WITH_ADC = 0 ile ayrı derleme (-D): ters yönlü NTC.
+#   6) TEMP_RISES_WITH_ADC = 0 (devredeki yön, firmware varsayılanı): -D ile
+#      derlenen hex'in varsayılan hex ile aynı olduğu ve eşikler.
 #==============================================================================
 source "$(dirname "$0")/test_lib.sh" test_safety
 
@@ -491,10 +493,12 @@ check "Kesme gecikmesi (kenardan fren + PWM 0'a): en az $mn, en fazla $mx çevri
 fi
 
 #==============================================================================
-# SENARYO 4: Aşırı sıcaklık (TEMP_RISES_WITH_ADC = 1)
+# SENARYO 4: Aşırı sıcaklık (TEMP_RISES_WITH_ADC = 1, ayrı derleme)
 #==============================================================================
 if run_s 4; then
 echo "Senaryo 4: sıcaklık rampası, uyarı / kritik / histerezis (simülasyon çalışıyor...)"
+OUT_DIR="$WORK/var1" EXTRA_ASFLAGS="-DTEMP_RISES_WITH_ADC=1" "$FW_DIR/build.sh" > "$WORK/var1_build.txt" 2>&1 && ok=0 || ok=1
+check "-DTEMP_RISES_WITH_ADC=1 ile derlendi" $ok
 ramp_lines() {   # $1 = başlangıç mV, $2 = bitiş mV, $3 = adım mV (100 ms arayla)
     local v=$1
     while :; do
@@ -533,12 +537,14 @@ $(ramp_lines 3800 4400 40)
 $(python3 test_helpers.py scl --ping 100:19000 '150:S,204' '160:D,F' '12000:S,204' '15000:S,204')
 end testbench;
 EOF
+ELF_SAVE=$ELF; ELF="$WORK/var1/main.elf"
 {
     mdb_header "$WORK/s4_tx.txt" "$WORK/s4.scl"
-    echo "break *0x$A_TASK500 37"       # t = 19 s
+    echo "break *0x$(awk '$3 == "task_500ms:" { print $2; exit }' "$WORK/var1/main.lst") 37"   # t = 19 s
     echo "Run"; echo "Wait 240000"
     echo "quit"
 } > "$WORK/s4_cmds.txt"
+ELF=$ELF_SAVE
 run_mdb "$WORK/s4_cmds.txt" "$WORK/s4_mdb.log"
 tx_parse "$WORK/s4_tx.txt" > "$WORK/s4_pk.txt"
 T=($(t_list "$WORK/s4_pk.txt"))
@@ -591,8 +597,8 @@ echo "Senaryo 5: LED durumları ve öncelik (simülasyon çalışıyor...)"
 #   0,0 normal (sahte sensör var, PC bağlı, sıcaklık normal)
 #   1,5 sensör kopuyor (NACK)                              -> sensör yok
 #   3,0 son ping 2,3 s'deydi, 3,3 s'de bağlantı koptu       -> bağlantı koptu
-#   4,5 AN0 4,3 s'de 3950 mV (201): ~4,7 s'de uyarı         -> sıcaklık uyarısı
-#   6,0 AN0 5,9 s'de 4400 mV (224): ~6,2 s'de kritik        -> kritik
+#   4,5 AN0 4,3 s'de 1050 mV (~54): ~4,7 s'de uyarı         -> sıcaklık uyarısı
+#   6,0 AN0 5,9 s'de 600 mV (~31): ~6,2 s'de kritik         -> kritik
 #   7,5 acil stop butonu                                   -> acil stop
 {
     echo "$SAFE_CFG"
@@ -604,9 +610,9 @@ echo "Senaryo 5: LED durumları ve öncelik (simülasyon çalışıyor...)"
     begin
         AN0 <= 2500 mV;
         wait for 4300 ms;
-        AN0 <= 3950 mV;
+        AN0 <= 1050 mV;
         wait for 1600 ms;
-        AN0 <= 4400 mV;
+        AN0 <= 600 mV;
         wait for 1600 ms;            -- 7500
         RB0 <= '1';
         wait;
@@ -688,12 +694,14 @@ echo "         (öncelik: uyarı/kritik durumunda bağlantı da yok ve sensör d
 fi
 
 #==============================================================================
-# SENARYO 6: TEMP_RISES_WITH_ADC = 0 (ısınınca ADC azalır) ayrı derleme
+# SENARYO 6: TEMP_RISES_WITH_ADC = 0 (ısınınca ADC azalır, varsayılan)
 #==============================================================================
 if run_s 6; then
 echo "Senaryo 6: TEMP_RISES_WITH_ADC = 0 ile derleme (simülasyon çalışıyor...)"
 OUT_DIR="$WORK/var0" EXTRA_ASFLAGS="-DTEMP_RISES_WITH_ADC=0" "$FW_DIR/build.sh" > "$WORK/var0_build.txt" 2>&1 && ok=0 || ok=1
 check "-DTEMP_RISES_WITH_ADC=0 ile derlendi" $ok
+cmp -s "$WORK/var0/main.hex" "$FW_BUILD/main.hex" && ok=0 || ok=1
+check "-DTEMP_RISES_WITH_ADC=0 hex'i varsayılan derlemeyle birebir aynı (varsayılan yön 0)" $ok
 cat > "$WORK/s6.scl" <<EOF
 testbench for "pic16f877a" is
 begin

@@ -22,7 +22,7 @@ EXPECT_ERROR = {"$Q*51": "unknown", "$S,300*4C": "format"}
 def test_doc_has_examples():
     pk = doc_packets()
     assert len(pk) >= 30, pk
-    assert "$I,MOTOR TEST v0.3*63" in pk
+    assert "$I,MOTOR TEST v1.0*61" in pk
 
 
 @pytest.mark.parametrize("frame", doc_packets())
@@ -57,7 +57,7 @@ def test_decode_values():
     assert p.parse_packet("$T,201,102,F,10,09*36").overtemp
     e = p.parse_packet("$E,03,01,05,0C*31")
     assert (e.cs_err, e.uart_err, e.i2c_err, e.tx_drop) == (3, 1, 5, 12)
-    assert p.parse_packet("$I,MOTOR TEST v0.3*63").text == "MOTOR TEST v0.3"
+    assert p.parse_packet("$I,MOTOR TEST v1.0*61").text == "MOTOR TEST v1.0"
     assert p.parse_packet("$N,3*51").code == 3
     assert "kilidi" in p.parse_packet("$N,3*51").text
 

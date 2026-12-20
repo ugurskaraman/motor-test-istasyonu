@@ -63,7 +63,32 @@ addr_of() {
 #    stopwatch süreleri gerçek zamanı gösterir.
 #  - UART1 çıktısı dosyaya yazılır.
 #  - Stim: SCL stimulus dosyası (programlamadan SONRA yüklenmeli).
+#  - AN0 varsayılanı: simülatörde AN0 boşta 0 V okunur; firmware varsayılan
+#    NTC yönünde (TEMP_RISES_WITH_ADC = 0) bu "çok sıcak" demektir. Bu yüzden
+#    AN0'ı kendisi sürmeyen her SCL dosyasına AN0 = 2500 mV (ham 127, oda
+#    sıcaklığı, iki yönde de normal) süreci eklenir; SCL verilmemişse yalnızca
+#    bu süreçten oluşan bir dosya kullanılır.
+AN0_ROOM_PROC='    process is
+    begin
+        AN0 <= 2500 mV;
+        wait;
+    end process;'
 mdb_header() {   # $1 = TX çıktı dosyası, $2 = SCL dosyası (isteğe bağlı)
+    local stim
+    if [[ -n "${2:-}" ]]; then
+        stim=$2
+        if ! grep -q 'AN0 <=' "$2"; then
+            stim="${2%.scl}_an0.scl"
+            AN0_PROC="$AN0_ROOM_PROC" awk '
+                /^testbench for/ { tb = 1 }
+                { print }
+                tb && !done && /^[ \t]*begin[ \t]*$/ { print ENVIRON["AN0_PROC"]; print ""; done = 1 }
+            ' "$2" > "$stim"
+        fi
+    else
+        stim="$WORK/an0_room.scl"
+        printf 'testbench for "pic16f877a" is\nbegin\n%s\nend testbench;\n' "$AN0_ROOM_PROC" > "$stim"
+    fi
     cat <<EOF
 Device PIC16F877A
 set oscillator.frequency 4
@@ -74,7 +99,7 @@ set uart1io.outputfile $1
 Hwtool SIM
 Program "$ELF"
 EOF
-    if [[ -n "${2:-}" ]]; then echo "Stim $2"; fi
+    echo "Stim $stim"
 }
 
 # mdb'yi çalıştır. Türkçe sistem dilinde Java'nın "I/ı" dönüşümü yüzünden

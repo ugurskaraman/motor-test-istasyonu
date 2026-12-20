@@ -76,7 +76,7 @@ run_scn s1 6 "print CCPR1L" "print PORTD"          # t = 3,5 s
 D=($(read_bytes "$WORK/s1_mdb.log"))
 common_checks s1
 first=$(head -1 "$WORK/s1_pk.txt" | cut -f3)
-[[ "$first" == "I,MOTOR TEST v0.3" ]] && ok=0 || ok=1
+[[ "$first" == "I,MOTOR TEST v1.0" ]] && ok=0 || ok=1
 check "Açılış paketi: \$$first" $ok
 r=$(responses s1)
 [[ "$r" == "K,S K,D K,S K,D" ]] && ok=0 || ok=1

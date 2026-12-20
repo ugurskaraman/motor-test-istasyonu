@@ -2,7 +2,7 @@
   "beta": 3950.0,
   "r25": 10000.0,
   "r_series": 10000.0,
-  "temp_rises_with_adc": true,
+  "temp_rises_with_adc": false,
   "pwm_max": 204,
   "last_port": "",
   "auto_reconnect": true,

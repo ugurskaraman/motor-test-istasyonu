@@ -1,4 +1,4 @@
-"""Motor Test İstasyonu – seri protokol (README.md bölüm 4, protokol v0.3 ile birebir).
+"""Motor Test İstasyonu – seri protokol (README.md bölüm 4, protokol v1.0 ile birebir).
 
 Paket biçimi:  $<tip>[,alan1,alan2,...]*<CS>\\r\\n
 CS = '$' ile '*' ARASINDAKİ karakterlerin XOR'u, 2 haneli hex.

@@ -16,7 +16,7 @@
 #
 # Senaryolar:
 #   1) Açılış paketi ve karışık alım
-#      - TX "$I,MOTOR TEST v0.3*CC\r\n" ile başlamalı.
+#      - TX "$I,MOTOR TEST v1.0*CC\r\n" ile başlamalı.
 #      - t = 497 ms: tek parça halinde gürültü + "$S,128" + gürültü + "$D,F"
 #        art arda gelir. Hepsi kesmeyle alınmalı (rx_total = gönderilen
 #        bayt sayısı), hata sayaçları 0 kalmalı, gürültü yok sayılmalı ve
@@ -76,7 +76,7 @@ run_mdb "$WORK/s1_cmds.txt" "$WORK/s1_mdb.log"
 tx_parse "$WORK/s1_tx.txt" > "$WORK/s1_pk.txt"
 
 first=$(head -1 "$WORK/s1_pk.txt")
-[[ "$first" == $'OK\tI\tI,MOTOR TEST v0.3' ]] && ok=0 || ok=1
+[[ "$first" == $'OK\tI\tI,MOTOR TEST v1.0' ]] && ok=0 || ok=1
 check "Açılış paketi: \$$(cut -f3 <<< "$first") (sağlama doğru)" $ok
 bad=$(grep -vc '^OK' "$WORK/s1_pk.txt" || true)
 [[ $bad -eq 0 ]] && ok=0 || ok=1
