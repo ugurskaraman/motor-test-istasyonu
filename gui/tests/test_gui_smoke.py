@@ -43,8 +43,13 @@ def test_gui_smoke(tmp_path, monkeypatch):
     w.control.slider.setValue(50)
     w.control._dir("F")
     assert spin(app, 2, lambda: w.cards.status.value.text() == "Normal – hızlanıyor")
-    assert spin(app, 3, lambda: w.link.last_t.speed == 102)
+    from units import percent_to_pwm
+    pwm50 = percent_to_pwm(50, w.settings.pwm_max, w.settings.pwm_min)
+    assert w.control.pwm_lbl.text().split()[1] == str(pwm50)        # gerçek PWM gösterilir
+    assert spin(app, 3, lambda: w.link.last_t.speed == pwm50)
     assert spin(app, 1, lambda: w.cards.status.value.text() == "Normal – sabit hız")
+    # PIC hızı -> yüzde (ters eşleme); 39 PWM adımı 100 yüzdeye yayıldığı için ±1,5
+    assert abs(float(w.cards.speed.value.text()) - 50) <= 1.5
     w.simpanel.unb.setValue(80)
     spin(app, 2.5)
     assert "baskın" in w.charts.c_fft.info.text()
@@ -75,6 +80,10 @@ def test_gui_smoke(tmp_path, monkeypatch):
     w.settab.apply()
     assert w.control.pwm_max == 255
     w.settab.pwm_max.setValue(204)
+    w.settab.pwm_min.setValue(170)
+    w.settab.apply()
+    assert w.settings.pwm_min == 170 and w.control.pwm_min == 170
+    w.settab.pwm_min.setValue(165)
     w.settab.apply()
     w.settings.limits.settle_s, w.settings.limits.measure_s = 0.6, 0.6
     w.autotab.name.setText("Duman")

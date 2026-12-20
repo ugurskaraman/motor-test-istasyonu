@@ -24,7 +24,7 @@ import numpy as np
 import protocol as p
 from link import Link, LinkState
 from settings import Settings, TestLimits
-from units import adc_to_celsius, percent_to_pwm
+from units import PWM_MIN_DEFAULT, adc_to_celsius, percent_to_pwm
 
 SAMPLE_HZ = 100.0
 
@@ -67,6 +67,7 @@ class TestResult:
     abort_reason: str = ""
     limits: dict = field(default_factory=dict)
     pwm_max: int = 204
+    pwm_min: int = 0
     firmware: str = ""
     health_pct: Optional[float] = None
     health_ratio: Optional[float] = None
@@ -87,12 +88,12 @@ class TestResult:
         return cls(**{k: v for k, v in d.items() if k in known})
 
 
-def build_plan(limits: TestLimits, pwm_max: int):
+def build_plan(limits: TestLimits, pwm_max: int, pwm_min: int = PWM_MIN_DEFAULT):
     """[(ad, yön, yüzde, pwm)]; yüzde 0 = dur adımı (ölçüm yok)."""
     plan = []
     for d, dname in (("F", "İleri"), ("R", "Geri")):
         for pct in limits.speeds_pct:
-            plan.append((f"{dname} %{pct}", d, int(pct), percent_to_pwm(pct, pwm_max)))
+            plan.append((f"{dname} %{pct}", d, int(pct), percent_to_pwm(pct, pwm_max, pwm_min)))
         plan.append(("Dur", "S", 0, 0))
     return plan
 
@@ -209,10 +210,10 @@ class AutoTest:
         s = self.settings
         lim = self.limits
         res = TestResult(s.motor_name, s.motor_serial, datetime.now().isoformat(timespec="seconds"),
-                         limits=asdict(lim), pwm_max=s.pwm_max, firmware=self.link.firmware)
+                         limits=asdict(lim), pwm_max=s.pwm_max, pwm_min=s.pwm_min, firmware=self.link.firmware)
         self.result = res
         t0 = time.monotonic()
-        plan = build_plan(lim, s.pwm_max)
+        plan = build_plan(lim, s.pwm_max, s.pwm_min)
         self.link.add_listener(self._listener)
         try:
             if self.link.state != LinkState.CONNECTED:

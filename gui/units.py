@@ -41,9 +41,33 @@ def celsius_to_adc(t_c: float, beta: float = 3950.0, r25: float = 10000.0,
     return ADC_MAX * r / (r + r_series)
 
 
-def pwm_to_percent(pwm: int, pwm_max: int) -> float:
-    return 100.0 * pwm / pwm_max if pwm_max > 0 else 0.0
+# Hız yüzdesi <-> PWM eşlemesi.
+# Motor duruyorken PWM 163'ün altında kalkamıyor (ölçüldü: 8,7 V, 0,24 A). Bu yüzden yüzde,
+# kalkış eşiğinin üstündeki kullanılabilir aralığa eşlenir:
+#   %0      -> PWM 0 (durma)
+#   %1-100  -> pwm_min .. pwm_max doğrusal: pwm_min + round((pwm_max - pwm_min) * (yüzde - 1) / 99)
+# Kontrol paneli, otomatik test, sağlık takibi ve gösterimler yalnızca bu iki fonksiyonu kullanır.
+PWM_MIN_DEFAULT = 165
 
 
-def percent_to_pwm(pct: float, pwm_max: int) -> int:
-    return int(round(max(0.0, min(100.0, pct)) * pwm_max / 100.0))
+def _lo(pwm_max: int, pwm_min: int) -> int:
+    return max(0, min(int(pwm_min), int(pwm_max)))
+
+
+def percent_to_pwm(pct: float, pwm_max: int, pwm_min: int = PWM_MIN_DEFAULT) -> int:
+    pct = max(0.0, min(100.0, float(pct)))
+    if pct <= 0.0:
+        return 0
+    pct = max(1.0, pct)
+    lo = _lo(pwm_max, pwm_min)
+    return lo + int(round((pwm_max - lo) * (pct - 1.0) / 99.0))
+
+
+def pwm_to_percent(pwm: int, pwm_max: int, pwm_min: int = PWM_MIN_DEFAULT) -> float:
+    """percent_to_pwm'nin tersi. Kalkış eşiğinin altındaki sıfır olmayan PWM (rampa) %1 gösterilir."""
+    if pwm <= 0 or pwm_max <= 0:
+        return 0.0
+    lo = _lo(pwm_max, pwm_min)
+    if pwm <= lo or pwm_max == lo:
+        return 1.0 if pwm < pwm_max else 100.0
+    return max(1.0, min(100.0, 1.0 + 99.0 * (pwm - lo) / (pwm_max - lo)))

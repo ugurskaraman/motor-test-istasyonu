@@ -4,6 +4,7 @@
   "r_series": 10000.0,
   "temp_rises_with_adc": false,
   "pwm_max": 204,
+  "pwm_min": 165,
   "last_port": "",
   "auto_reconnect": true,
   "motor_name": "",

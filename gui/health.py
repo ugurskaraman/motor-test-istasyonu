@@ -51,10 +51,12 @@ def health_class(pct: Optional[float]) -> Tuple[str, str]:
 
 
 def compute_health(res: TestResult, ref: TestResult) -> Tuple[Optional[float], Optional[float]]:
-    refmap = {(s.direction, s.pct): s.rms for s in ref.steps}
+    # Adımlar yön ve gerçek PWM ile eşleşir: yüzde -> PWM eşlemesi (units.percent_to_pwm,
+    # kalkış PWM'i ayarı) değişirse aynı yüzde farklı hız demektir, karşılaştırılmaz.
+    refmap = {(s.direction, s.pwm): s.rms for s in ref.steps}
     num = den = 0.0
     for s in res.steps:
-        r = refmap.get((s.direction, s.pct))
+        r = refmap.get((s.direction, s.pwm))
         if r is None:
             continue
         num += max(s.rms, RMS_FLOOR_G)

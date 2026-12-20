@@ -139,7 +139,7 @@ class LiveCharts(QWidget):
     def add_t(self, t, pkt):
         s = self.settings
         self.tmp.add(t, [adc_to_celsius(pkt.temp_raw, **s.ntc_kwargs())])
-        self.spd.add(t, [pwm_to_percent(pkt.speed, s.pwm_max)])
+        self.spd.add(t, [pwm_to_percent(pkt.speed, s.pwm_max, s.pwm_min)])
 
     def clear(self):
         for r in (self.vib, self.tmp, self.spd):

@@ -121,7 +121,7 @@ class MainWindow(QMainWindow):
         lv = QVBoxLayout(leftw)
         lv.setContentsMargins(0, 0, 4, 0)
         lv.setSpacing(12)
-        self.control = ControlPanel(self.settings.pwm_max)
+        self.control = ControlPanel(self.settings.pwm_max, self.settings.pwm_min)
         self.control.command.connect(self.send)
         self.control.install_shortcuts(self)
         lv.addWidget(self.control)
@@ -400,7 +400,7 @@ class MainWindow(QMainWindow):
 
     def _settings_changed(self):
         s = self.settings
-        self.control.set_pwm_max(s.pwm_max)
+        self.control.set_pwm_max(s.pwm_max, s.pwm_min)
         self.charts.update_thresholds()
         self.autotab.refresh_limits()
         self.healthtab.refresh_motors()
@@ -409,7 +409,7 @@ class MainWindow(QMainWindow):
         if sim:
             sim.device.pwm_max = s.pwm_max
             sim.device.rises = s.temp_rises_with_adc
-        self.logp.add("info", f"Ayarlar kaydedildi (PWM_MAX {s.pwm_max}, β {s.beta:.0f}, "
+        self.logp.add("info", f"Ayarlar kaydedildi (PWM_MAX {s.pwm_max}, kalkış PWM {s.pwm_min}, β {s.beta:.0f}, "
                               f"{'ADC↑ ısınınca' if s.temp_rises_with_adc else 'ADC↓ ısınınca'})")
 
     def closeEvent(self, ev):

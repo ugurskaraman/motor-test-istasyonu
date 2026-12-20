@@ -572,7 +572,7 @@ Linux'ta kullanıcı `dialout` grubunda olmalıdır. Bağlantı yavaşsa:
 ### Kullanım
 
 1. Üst çubuktan port seçilip **Bağlan**'a basılır (↻ listeyi yeniler). Kart yoksa **Sanal cihaz** seçilir.
-2. **Canlı izleme:** hız kaydırıcısı (%100 = PWM_MAX), İleri / Geri / Dur, **ACİL STOP** (`Esc`), kilit
+2. **Canlı izleme:** hız kaydırıcısı (%0 = dur, %1 = kalkış PWM'i, %100 = PWM_MAX), İleri / Geri / Dur, **ACİL STOP** (`Esc`), kilit
    açma. Kilitliyken hareket kontrolleri devre dışıdır. Durum kartları, bayraklar, titreşim, FFT (baskın
    frekans işaretli), sıcaklık (firmware eşikleriyle) ve hız grafikleri.
 3. **Otomatik test:** motor adı / seri no girilip **Testi Başlat**. İleri %25-50-100 → dur → geri aynı
@@ -581,6 +581,10 @@ Linux'ta kullanıcı `dialout` grubunda olmalıdır. Bağlantı yavaşsa:
 5. **Ayarlar:** NTC (β = 3950, R25 = 10 kΩ, seri direnç, bölücü yönü), PWM_MAX (204 / 255), test
    sınırları, yeniden bağlanma, kayıt klasörü. `gui/ayarlar.json`'a kaydedilir (repoya girmez);
    varsayılanlar `gui/ayarlar.ornek.json`'dadır.
+
+Hız yüzdesi, motorun ölçülen kalkış eşiğinin (PWM 163) üzerindeki aralığı gösterir: %1–100 doğrusal olarak
+"Motor kalkış PWM'i" (Ayarlar, varsayılan 165) ile PWM_MAX arasına eşlenir, %0 durmadır; kontrol panelindeki
+"PWM x / 204" göstergesi gönderilen gerçek PWM'dir.
 6. **Günlük:** `$K`/`$N` yanıtları, alarmlar, bağlantı olayları; sayaçlarda paket/s, PC tarafı
    sağlama/biçim hataları, komut tekrarları, `$N` kodları ve PIC'in `$E` sayaçları (son 1 s artışıyla).
    "200 ms ping" kutusu kapatılarak PIC'in bağlantı bekçisi gösterilebilir.

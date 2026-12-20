@@ -91,7 +91,7 @@ class StatusCards(QWidget):
         c = adc_to_celsius(t.temp_raw, **s.ntc_kwargs())
         tl = "alarm" if t.status == "30" else ("warn" if t.overtemp else None)
         self.temp.set(f"{c:5.1f}", f"ham ADC {t.temp_raw:3d}", tl)
-        pct = pwm_to_percent(t.speed, s.pwm_max)
+        pct = pwm_to_percent(t.speed, s.pwm_max, s.pwm_min)
         self.speed.set(f"{pct:5.1f}", f"PWM {t.speed:3d} / {s.pwm_max}",
                        "warn" if t.status == "10" else None)
         dl = "alarm" if t.direction == "B" else None

@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (QCheckBox, QGridLayout, QHBoxLayout, QPushButton,
                                QWidget)
 
 import protocol as p
-from units import percent_to_pwm
+from units import PWM_MIN_DEFAULT, percent_to_pwm
 from .common import Card, label, set_level
 
 
@@ -15,9 +15,10 @@ class ControlPanel(Card):
     """Komutları `command` sinyaliyle main'e verir: (gövde, coalesce)."""
     command = Signal(str, bool)
 
-    def __init__(self, pwm_max: int, parent=None):
+    def __init__(self, pwm_max: int, pwm_min: int = PWM_MIN_DEFAULT, parent=None):
         super().__init__("Motor kontrol", parent)
         self.pwm_max = pwm_max
+        self.pwm_min = pwm_min
         self._online = False
         self._locked = False
 
@@ -75,12 +76,14 @@ class ControlPanel(Card):
         sc.activated.connect(lambda: self.estop.isEnabled() and self.command.emit(p.CMD_ESTOP, False))
 
     # --------------------------------------------------------------
-    def set_pwm_max(self, v: int):
+    def set_pwm_max(self, v: int, pwm_min: int = None):
         self.pwm_max = v
+        if pwm_min is not None:
+            self.pwm_min = pwm_min
         self._update_labels()
 
     def _pwm(self) -> int:
-        return percent_to_pwm(self.slider.value(), self.pwm_max)
+        return percent_to_pwm(self.slider.value(), self.pwm_max, self.pwm_min)
 
     def _update_labels(self):
         pct = self.slider.value()

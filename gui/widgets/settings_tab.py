@@ -70,6 +70,11 @@ class SettingsTab(QWidget):
             b.clicked.connect(lambda _=False, v=v: self.pwm_max.setValue(v))
             pw_row.addWidget(b)
         f2.addRow("PWM_MAX", pw_row)
+        self.pwm_min = QSpinBox()
+        self.pwm_min.setRange(0, 204)
+        self.pwm_min.setToolTip("Hız %1'in karşılığı. Motor duruyorken bu PWM'in altında kalkamaz "
+                                "(ölçülen eşik 163). %0 her zaman durmadır.")
+        f2.addRow("Motor kalkış PWM'i", self.pwm_min)
         self.auto_rc = QCheckBox("Bağlantı koparsa yeniden bağlan")
         f2.addRow("Yeniden bağlanma", self.auto_rc)
         dd = QHBoxLayout()
@@ -130,6 +135,7 @@ class SettingsTab(QWidget):
         self.rs.setValue(s.r_series)
         self.dir.setCurrentIndex(0 if s.temp_rises_with_adc else 1)
         self.pwm_max.setValue(s.pwm_max)
+        self.pwm_min.setValue(s.pwm_min)
         self.auto_rc.setChecked(s.auto_reconnect)
         self.data_dir.setText(s.data_dir)
         L = s.limits
@@ -174,6 +180,7 @@ class SettingsTab(QWidget):
         s.beta, s.r25, s.r_series = self.beta.value(), self.r25.value(), self.rs.value()
         s.temp_rises_with_adc = bool(self.dir.currentData())
         s.pwm_max = self.pwm_max.value()
+        s.pwm_min = min(self.pwm_min.value(), s.pwm_max)
         s.auto_reconnect = self.auto_rc.isChecked()
         s.data_dir = self.data_dir.text().strip() or s.data_dir
         s.limits = TestLimits(self.rms.value(), self.peak.value(), self.tmax.value(),

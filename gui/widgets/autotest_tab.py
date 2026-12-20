@@ -121,7 +121,7 @@ class AutoTestTab(QWidget):
     def refresh_limits(self):
         s = self.settings
         lim = s.limits
-        plan = build_plan(lim, s.pwm_max)
+        plan = build_plan(lim, s.pwm_max, s.pwm_min)
         pcts = ", ".join(f"%{v}" for v in lim.speeds_pct)
         self.plan_lbl.setText(f"İleri {pcts}, sonra geri {pcts}")
         total = sum(lim.settle_s + lim.measure_s for _, d, *_ in plan if d != "S")
