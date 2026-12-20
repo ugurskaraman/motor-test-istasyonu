@@ -197,15 +197,17 @@ komut çevriminde gelirse gelsin fren ezilmez.
 
 **Aşırı sıcaklık.** Koruma `ttt`'deki 4'lü ortalama üzerinde, ham ADC eşikleri ve histerezisle çalışır.
 Eşikler tahmindir, devrede kalibre edilir (bkz. [bölüm 9](#9-donanım-testi-ve-kalibrasyon)).
+NTC yönü devrede ölçüldü: ısınınca ADC değeri azalır (NTC bölücünün alt tarafında), firmware
+varsayılanı `TEMP_RISES_WITH_ADC = 0`.
 
-| Sabit | Değer (ADC ısınınca artarsa) | Yaklaşık | Anlamı |
-|---|---|---|---|
-| `OVERTEMP_WARN_RAW` | 196 | ~55 °C | Uyarı: uygulanan hız 102 ile sınırlanır |
-| `OVERTEMP_CRIT_RAW` | 217 | ~70 °C | Kritik: motor rampayla durur |
-| `TEMP_HYST` | 8 | ~3–4 °C | Çıkış eşiği = uyarı − 8 = 188 |
+| Sabit | Değer (yön 0, varsayılan) | Değer (yön 1) | Yaklaşık | Anlamı |
+|---|---|---|---|---|
+| `OVERTEMP_WARN_RAW` | 59 | 196 | ~55 °C | Uyarı: uygulanan hız 102 ile sınırlanır |
+| `OVERTEMP_CRIT_RAW` | 38 | 217 | ~70 °C | Kritik: motor rampayla durur |
+| `TEMP_HYST` | 8 | 8 | ~3–4 °C | Çıkış eşiği: yön 0'da 67, yön 1'de 188 |
 
-NTC bölücüsü ters bağlıysa (ADC ısınınca azalıyorsa) firmware `TEMP_RISES_WITH_ADC = 0` ile derlenir;
-eşikler 59 / 38, çıkış 67 olur ve karşılaştırmalar ters çevrilir. PC tarafındaki °C çevirisi aynı yönü kullanmalıdır.
+Yön 0'da karşılaştırmalar ters çevrilir (küçük ADC = sıcak). Bölücü VDD tarafına bağlanırsa
+`-DTEMP_RISES_WITH_ADC=1` ile derlenir. PC tarafındaki °C çevirisi aynı yönü kullanmalıdır.
 
 - **Normal → uyarı** (ortalama ≥ uyarı): ss `10`, bayrak bit3. Hedef hız korunur, yalnızca uygulanan hız
   102'de tutulur; uyarı bitince motor eski hedefe kendiliğinden döner.
@@ -233,7 +235,7 @@ takılı kalırsa 9 saat darbesi ve STOP ile hat kurtarılır. Motor ve UART bu 
 
 ## 4. Haberleşme protokolü
 
-Protokol sürümü v0.3 (açılış paketi `$I`'da). PC tarafındaki uygulama:
+Protokol sürümü v1.0 (açılış paketi `$I`'da). PC tarafındaki uygulama:
 [`gui/protocol.py`](gui/protocol.py); firmware'de ayrıştırıcı bölüm 14, gönderim bölüm 15.
 
 ### 4.1 Fiziksel katman
@@ -371,7 +373,7 @@ aynı 10 ms dilimine düşmesin diye kaydırılmıştır).
 **`$I` – açılış**
 
 ```
-$I,MOTOR TEST v0.3*63
+$I,MOTOR TEST v1.0*61
 ```
 
 Reset veya açılışta bir kez gönderilir. PC bunu görürse PIC'in yeniden başladığını (hız/yön sıfırlandı,
@@ -405,7 +407,7 @@ kilit kalktı) anlar.
 ### 4.8 Örnek oturum
 
 ```
-PIC: $I,MOTOR TEST v0.3*63
+PIC: $I,MOTOR TEST v1.0*61
 PIC: $V,0000,0000,0000*7A          (her 10 ms)
 PC : $P*50                         (her 200 ms, yanıt yok)
 PC : $S,128*44
@@ -448,7 +450,7 @@ ortam değişkenleriyle verilir; `OUT_DIR` çıktı klasörünü (`firmware/` kl
 derleme seçeneklerini değiştirir:
 
 ```bash
-OUT_DIR=build/ntc0 EXTRA_ASFLAGS="-DTEMP_RISES_WITH_ADC=0" firmware/build.sh
+OUT_DIR=build/ntc1 EXTRA_ASFLAGS="-DTEMP_RISES_WITH_ADC=1" firmware/build.sh
 ```
 
 MPLAB X projesi ile `build.sh` aynı seçenekleri kullanır (`-xassembler-with-cpp`, `-Wa,-a`,
@@ -459,7 +461,7 @@ derlenebilir (`firmware/` içinden):
 prjMakefilesGenerator.sh MotorTest.X@default && make -C MotorTest.X CONF=default build
 ```
 
-Bellek kullanımı: program 2169 / 8192 kelime (%26,5), RAM 216 / 368 bayt (%58,7). Kod 2048 kelimelik
+Bellek kullanımı: program 2170 / 8192 kelime (%26,5), RAM 216 / 368 bayt (%58,7). Kod 2048 kelimelik
 sayfaya sığmadığı için iki bölüme (psect) ayrılmıştır; sayfa geçen her çağrı `PAGESEL` ile yapılır.
 
 Hex dosyaları repoda tutulmaz; her zaman kaynaktan derlenir.
@@ -585,7 +587,7 @@ Linux'ta kullanıcı `dialout` grubunda olmalıdır. Bağlantı yavaşsa:
 
 **Hesaplar:**
 
-- Sıcaklık: `R_ntc = Rs·(255/adc − 1)` (ADC ısınınca artıyorsa) veya `Rs·adc/(255 − adc)`;
+- Sıcaklık: `R_ntc = Rs·adc/(255 − adc)` (ADC ısınınca azalıyorsa, varsayılan) veya `Rs·(255/adc − 1)`;
   `1/T = 1/298,15 + ln(R/R25)/β`. Firmware eşikleri grafikte °C olarak çizilir.
 - Titreşim RMS: her eksende ortalama çıkarılır (yerçekimi ve montaj eğimi titreşim değildir), bileşik
   RMS = √(X² + Y² + Z²); tepe, ortalamadan en büyük sapmadır.
@@ -640,64 +642,45 @@ motorda test sınırları ilk ölçümlere göre ayarlanmalıdır.
 ## 8. Simülasyon (Windows, PICSimLab)
 
 Derlenen hex, kart olmadan [PICSimLab](https://github.com/lcgamboa/picsimlab) içinde çalıştırılıp PC
-arayüzüne sanal bir seri port çifti (com0com) üzerinden bağlanabilir:
+arayüzüne sanal bir seri port çifti (com0com) üzerinden bağlanır. Aşağıdaki akış Windows'ta
+PICSimLab 0.9.3 ve com0com 2.2.2.0 ile denenmiştir:
 
 ```
-PICSimLab (PIC16F877A, UART) ── COM20 ⇄ COM21 ── PC arayüzü (gui/main.py)
+PICSimLab (PICGenios, PIC16F877A, 16 MHz) ── COM1 ⇄ COM2 ── PC arayüzü (gui/main.py)
 ```
 
-> **İşaretler:** "Doğrulanmadı" yazan adımlar PICSimLab / com0com belgelerinde bulunamamış, uygulamanın
-> kendisinde kontrol edilmesi gereken adımlardır. Menü adları PICSimLab
-> [kullanım kılavuzundan](https://lcgamboa.github.io/picsimlab_docs/stable/) alınmıştır.
+### 8.1 com0com kurulumu (COM1 ↔ COM2)
 
-### 8.1 com0com kurulumu (tek port çifti COM20 ↔ COM21)
-
-1. SourceForge'daki com0com projesinden **imzalı x64 paketi**: `com0com/2.2.2.0/com0com-2.2.2.0-x64-fre-signed.zip`.
-   (PICSimLab belgeleri daha yeni `com0com-3.0.0.0-i386-and-x64-signed.zip` paketini anlatır; 2.2.2.0
-   imzasının Windows 10/11'de ve Secure Boot açıkken kabul edildiği **doğrulanmadı**.)
-2. Zip'i açıp x64 kurulum dosyasını yönetici olarak çalıştırın; son ekranda **Launch setup** işaretli kalsın.
-3. Kurulum varsayılan olarak bir port çifti (`CNCA0` ↔ `CNCB0`) oluşturur (**doğrulanmadı**). Bu çiftin
-   adlarını değiştirin; başka çift eklemeyin. Kurulum klasöründe yönetici komut isteminden
-   (komut sözdizimi **doğrulanmadı**, com0com paketindeki `ReadMe.txt` ile kontrol edin):
+1. SourceForge'daki com0com projesinden imzalı x64 paketi indirilir:
+   `com0com/2.2.2.0/com0com-2.2.2.0-x64-fre-signed.zip`.
+2. Paket `setupc` ile kurulur. Kurulum klasöründe yönetici komut isteminden tek bir port çifti oluşturulur:
 
    ```bat
-   setupc.exe list
-   setupc.exe change CNCA0 PortName=COM20
-   setupc.exe change CNCB0 PortName=COM21
+   setupc install PortName=COM1 PortName=COM2
    ```
 
-   Fazladan çift varsa `setupc.exe remove <n>` ile kaldırılır. Aynı işlem grafik "Setup" penceresinden de
-   yapılabilir: port adlarını COM20 / COM21 yapıp **Apply**.
-4. PICSimLab belgelerine göre **diğer uygulamanın** kullandığı tarafta (burada arayüzün portu COM21)
-   **enable buffer overrun** ve **use Ports class** işaretlenir; PICSimLab'ın portunda (COM20) buffer
-   overrun kapalı kalır.
-5. Aygıt Yöneticisi → Bağlantı noktaları altında COM20 ve COM21 görünmelidir.
+   `setupc list` mevcut çiftleri gösterir; fazladan çift `setupc remove <n>` ile kaldırılır.
+3. **İki haneli port numarası kullanılmaz.** PICSimLab 0.9.3, COM20 gibi portları açamaz (durum
+   çubuğunda `HWSerial: COM20 (ERROR)`); bu yüzden çift COM1 ↔ COM2 olarak kurulur.
+4. com0com 2.2.2.0 portları Windows'un "Ports" sınıfına kaydetmez; pyserial bu portları listelemez.
+   Arayüz Windows'ta `HKLM\HARDWARE\DEVICEMAP\SERIALCOMM` kayıt anahtarındaki portları da listeye
+   ekler; com0com portları listede "Sanal seri port" açıklamasıyla görünür.
 
 ### 8.2 PICSimLab kart ve saat ayarı
 
 1. PICSimLab'ı kurun ([sürümler](https://github.com/lcgamboa/picsimlab/releases), Windows kurulum dosyası).
-2. **Board** menüsünden kartı seçin:
-   - **Breadboard**: yalnızca reset, seri ve kristal devresi olan genel kart; bağlantıların hepsi parça
-     penceresinden yapılır. Bu kartın mikrodenetleyici listesinde PIC16F877A bulunması **doğrulanmadı**.
-   - **PICGenios**: belgelere göre PIC16F877A'yı destekler. Ancak kart üstünde PORTB/PORTD'ye bağlı
-     buton, LED, LCD gibi donanımlar vardır; bunlar firmware'in pinleriyle çakışabilir (ör. RB0/RB1
-     butonları). Breadboard'da PIC16F877A yoksa bu kart kullanılır.
-3. **Microcontroller** menüsünden **PIC16F877A** seçin.
-4. Ana penceredeki frekans kutusundan saati **16 MHz** yapın (listede 16 MHz bulunması **doğrulanmadı**).
-   Firmware'in bütün zamanlaması (baud, 10 ms tick, PWM) 16 MHz'e göre hesaplanmıştır; farklı bir frekans
-   baud hızını da bozar. Ana penceredeki **Spd** göstergesi kırmızıysa simülasyon gerçek zamana
-   yetişemiyordur.
-5. **File → Configure** penceresinde **HWSerial** alanını **COM20** yapın (mikrodenetleyicinin donanım
-   UART'ı bu porta bağlanır, 8N1). Durum çubuğu kullanılan portu ve hız hatasını gösterir.
-   38400 baud'un desteklendiği **doğrulanmadı**.
-6. **File → Load Hex** → `firmware/build/main.hex` (veya MPLAB X çıktısı). Kalibrasyon sırasında
-   **File → Reload Last** aynı hex'i yeniden yükler.
+2. **Board** menüsünden **PICGenios**, **Microcontroller** menüsünden **PIC16F877A** seçilir.
+   (Breadboard (gpboard) kartına geçişte PICSimLab 0.9.3 çöktü; PICGenios kullanılır.)
+3. Ana penceredeki frekans kutusundan saat **16 MHz** yapılır. Firmware'in bütün zamanlaması (baud,
+   10 ms tick, PWM) 16 MHz'e göre hesaplanmıştır.
+4. **File → Configure** penceresinde **HWSerial** alanı **COM1** yapılır (mikrodenetleyicinin donanım
+   UART'ı bu porta bağlanır, 38400 8N1).
+5. **File → Load Hex** → `firmware/build/main.hex` (veya MPLAB X çıktısı). **File → Reload Last** aynı
+   hex'i yeniden yükler.
 
 ### 8.3 Parça bağlantıları
 
-**Modules → Spare parts** penceresini açın; parçalar bu pencerenin menüsünden (Inputs / Outputs / Others)
-eklenir, parçaya sağ tıklayıp **Properties** ile pinleri bağlanır. Properties penceresindeki alan
-adları **doğrulanmadı**.
+**Modules → Spare parts** penceresinden parçalar eklenir, sağ tık → **Properties** ile pinlere bağlanır.
 
 | Parça (PICSimLab adı) | Parça pini | PIC pini | Not |
 |---|---|---|---|
@@ -706,48 +689,52 @@ adları **doğrulanmadı**.
 | Push Buttons | Buton 2 | RB1 (34) | Yön değiştirme; **aktif-yüksek** olmalı |
 | LEDs | LED 1 / 2 / 3 / 4 | RD2 (21), RD3 (22), RD4 (27), RD5 (28) | Kalp atışı / kırmızı / sarı / yeşil |
 | LEDs | LED 5 / 6 | RD0 (19), RD1 (20) | IN1 / IN2 yön pinlerini görmek için |
-| DC Motor | PWM / yön girişleri | RC2 (17), RD0 (19), RD1 (20) | H köprülü motor; giriş adları ve pin eşleşmesi **doğrulanmadı** |
+| DC Motor | PWM / yön girişleri | RC2 (17), RD0 (19), RD1 (20) | H köprülü motor |
 | MPU6050 | SDA / SCL | RC4 (23) / RC3 (18) | Adres 0x68 (AD0 düşük); yalnız ham değerler |
 
 **Butonlar aktif-yüksek olmalıdır.** Firmware butonların harici pull-down ile bağlandığını, basılınca
-1 okunduğunu varsayar ve RB0 kesmesi yükselen kenarda tetiklenir. PICSimLab'ın Push Buttons parçasında
-çıkış aktif seviyesi ayarlanabilir (belgede ayarın adı geçmiyor, **doğrulanmadı**); aktif-düşük
-bırakılırsa RB0 boştayken 1 okunur ve sistem açılışta **acil stop kilidine** girer. PICGenios kartının
-kendi butonları aktif-düşükse bu pinlerde kullanılmamalıdır.
+1 okunduğunu varsayar ve RB0 kesmesi yükselen kenarda tetiklenir. Aktif-düşük bırakılırsa RB0 boştayken
+1 okunur ve sistem açılışta **acil stop kilidine** girer.
 
 Parça yerleşimi Spare parts penceresindeki **File → Save configuration** ile `.pcf` dosyasına, bütün
-çalışma alanı ana penceredeki **File → Save Workspace** ile `.pzw` dosyasına kaydedilebilir.
-PWM'i görmek için **Modules → Oscilloscope** kullanılabilir.
+çalışma alanı ana penceredeki **File → Save Workspace** ile `.pzw` dosyasına kaydedilir. PWM'i görmek
+için **Modules → Oscilloscope** kullanılabilir.
 
 ### 8.4 Arayüzü bağlama
 
-1. PICSimLab'da simülasyon çalışırken arayüzü başlatın (`python main.py`, gui klasöründen).
-2. Port listesinden **COM21**'i seçip **Bağlan**'a basın.
-3. Alternatif olarak komut satırı monitörü: `python tools/monitor.py --port COM21`.
+PICSimLab, karşı uç açık değilken seri porta yazmaya çalışınca donar. Sıra bu yüzden önemlidir:
+
+1. Arayüzü başlatın (`python main.py`, gui klasöründen), port listesinden **COM2**'yi seçip **Bağlan**'a basın.
+2. Ardından PICSimLab'da **File → Reload Last** ile hex'i yeniden yükleyin; simülasyon baştan başlar.
+3. Alternatif olarak komut satırı monitörü: `python tools/monitor.py --port COM2`.
 
 ### 8.5 Beklenen davranış
 
 | Gözlem | Beklenen |
 |---|---|
 | Simülasyon başlayınca | RD2 LED'i 1 Hz yanıp söner (her durumda sürer); bağlantı yokken kırmızı (RD3) de 1 Hz, sarı (RD4) yanık |
-| Bağlanınca | Akış başlar; PIC'i resetleyince `$I,MOTOR TEST v0.3` görülür; MPU6050 çalışıyorsa yeşil (RD5) yanar, sarı söner |
+| Bağlanınca | Akış başlar; PIC'i resetleyince `$I,MOTOR TEST v1.0` görülür; MPU6050 çalışıyorsa yeşil (RD5) yanar, sarı söner |
 | MPU6050 parçası yoksa | ss `11` "sensör yok", `$V` sıfır, I2C sayacı her saniye artar (çalışma sürer) |
-| MPU6050 parçası varsa | Sensör var bayrağı ve ham ivme değerleri. PICSimLab'ın PIC16F877A için MSSP I2C master modunu desteklediği **doğrulanmadı**; desteklemiyorsa sensör yok davranışı görülür |
 | Hız ve yön komutu | `$K` yanıtları; IN1/IN2 LED'leri yöne göre yanar; RC2'de PWM, DC Motor parçası döner |
-| Potansiyometreyi çevirmek | `ttt` değişir; üst bölgede (≥ 196) uyarı, ≥ 217'de kritik |
+| Potansiyometreyi çevirmek | `ttt` değişir; ısınınca ADC azaldığı için alt bölgede (≤ 59) uyarı, ≤ 38'de kritik |
 | Buton 1 | Acil stop: ss `40`, kırmızı LED (RD3) sürekli, RD2 yanıp sönmeye devam eder; `$R` ile açılır |
 | Arayüzü kapatmak | 1 s sonra ss `20`, kırmızı LED (RD3) 1 Hz |
+
+PICSimLab'ın UART'ı gerçek zamandan yavaş çalışır: TX tamponu dolup `$T` paketleri atlanabilir (`$T`
+bayrak bit4, `$E` dd sayacı). Gerçek donanımda bu görülmez.
 
 ### 8.6 Sık sorunlar
 
 | Belirti | Kontrol |
 |---|---|
-| Arayüzde hiç veri yok | HWSerial = COM20, arayüz COM21'de mi; iki uygulama aynı portu açmış olmasın; com0com çifti Aygıt Yöneticisi'nde var mı |
-| Anlamsız karakter, çok sayıda sağlama hatası | Saat 16 MHz değil; durum çubuğundaki baud hatası |
+| Durum çubuğunda `HWSerial: COM20 (ERROR)` | İki haneli port; com0com çiftini COM1 ↔ COM2 olarak kurun |
+| PICSimLab donuyor | Arayüz COM2'ye bağlı değilken simülasyon çalıştırılmış; önce arayüzü bağlayın, sonra **Reload Last** |
+| Arayüzün port listesinde COM2 yok | com0com çifti kurulu mu (`setupc list`); arayüz Windows kayıt anahtarından okur |
+| Arayüzde hiç veri yok | HWSerial = COM1, arayüz COM2'de mi; iki uygulama aynı portu açmış olmasın |
+| Anlamsız karakter, çok sayıda sağlama hatası | Saat 16 MHz değil |
 | Açılışta hemen acil stop (ss `40`) | Butonlar aktif-düşük bırakılmış; RB0 boşta 1 okunuyor |
-| Paket hızı 100 `$V`/s'nin çok altında | Spd göstergesi kırmızı: simülasyon gerçek zamandan yavaş, bilgisayar yükü |
-| Sürekli ss `20` | Arayüz ping göndermiyor ya da PC → PIC yönü çalışmıyor (com0com ayarları, "use Ports class") |
-| com0com sürücüsü yüklenmiyor | İmza / Secure Boot; com0com 3.0.0.0 imzalı paketi deneyin |
+| Paket hızı 100 `$V`/s'nin altında, `$T` atlanıyor | PICSimLab UART'ı gerçek zamandan yavaş; simülasyona özgü |
+| Breadboard kartına geçince çökme | PICGenios kartını kullanın |
 
 ---
 
@@ -772,7 +759,7 @@ pingi aç/kapat), `ham`, `ozet`, `q`.
 | 1 | Yükleme (bölüm 6) | Write ve Verify başarılı | Bağlantı, besleme, MCLR pull-up |
 | 2 | Açılış, PC bağlı değil | RD2 "sistem çalışıyor" LED'i 1 Hz yanıp söner (500 ms / 500 ms); ilk 1 s kırmızı (RD3) sönük; sonra bağlantı koptu: kırmızı 1 Hz, sarı (RD4) yanık; MPU6050 varsa yeşil (RD5) ilk 1 s yanar; IN1 = IN2 = 0, ENA = 0 V | RD2 hiç yanıp sönmüyorsa firmware çalışmıyor: kristal ve kondansatörleri, MCLR, VDD/VSS, yükleme; kırmızı sürekliyse RB0 pull-down |
 | 3 | UART | Monitörde `$I`, saniyede ~100 `$V`; ping açıkken ss `00`/`11`; `ping` kapatılınca ~1 s'de ss `20`; `s 128` → `$K,S`; 1 dakikada sağlama hatası 0 | TX/RX çaprazlığı, GND, port, baud 38400, 5 V TTL |
-| 4 | ADC (NTC) | Oda sıcaklığında ham ≈ 127; ısıtınca değişir | AO → AN0; 0/255'te sabitse modül beslemesi; gürültülüyse AN0–GND 100 nF |
+| 4 | ADC (NTC) | Oda sıcaklığında ham ≈ 127; ısıtınca azalır | AO → AN0; 0/255'te sabitse modül beslemesi; gürültülüyse AN0–GND 100 nF |
 | 5 | I2C (MPU6050) | Sensör var bayrağı; düz dururken Z ≈ +1,00 g (`0x2000`), X/Y ≈ 0; eğince eksenler değişir; kablo çekilince ss `11`, takınca ≤ 1 s'de geri gelir | SDA/SCL yer değişimi, AD0 = GND, modül beslemesi, pull-up'lar |
 | 6 | PWM (motorsuz) | `s 64` + `d f`: RC2'de 15,6 kHz, ortalama ≈ 1,25 V; `s 255` → hız 204 (≈ 4,0 V); `d r` rampa → 200 ms → yön pinleri değişir | Yön DUR iken hız 0 tutulur; ss acil stop / kritik mi |
 | 7 | Motor | Düşük hızdan başlayarak döner; dönerken `d r` önce durur sonra ters kalkar; `x` hızlı fren, `s` → `$N,3`; `r` sonrası yeni komutla kalkar; ping kesilince rampayla durur | L298N beslemesi, ENA jumper'ı, OUT1/OUT2; yön tersse motor uçları |
@@ -783,16 +770,31 @@ pingi aç/kapat), `ham`, `ozet`, `q`.
 Öneriler: motor uçlarına 100 nF seramik; PIC'in VDD–VSS pinlerinin yanına 100 nF + 10–100 µF; L298N
 beslemesine 100 µF; motor akımı PIC'in GND yolundan geçmemeli, GND'ler tek noktada birleşmeli.
 
+### Laboratuvar notları
+
+Gerçek devredeki testlerden çıkan bulgular:
+
+- Programlama PICkit 2 Programmer v2.61 ile yapıldı; MPLAB X 6.35 PICkit 2'yi desteklemiyor.
+- PICkit 2 programında **Erase**'e basmak içe aktarılmış hex tamponunu da siler. Doğru akış:
+  **Import Hex → Write → Verify**.
+- Çip breadboard yerine kartın ZIF soketinde programlandı; uzun kabloyla programlama hatalı oldu.
+- PIC16F877 (A'sız) ile de çalışır; PICkit 2'de cihaz doğru seçilmelidir.
+- PIC ve sensörler gerçek bir 5 V kaynaktan beslenmelidir (USB-TTL modülünün 5 V çıkışından değil).
+- Motor gürültüsü RB0 acil stopunu tetikleyebiliyordu: RB0–GND arasına ve motor uçlarına 100 nF eklendi.
+- USB-TTL modülü (HW-597B, CH340): jumper VCC–5V konumunda; yalnızca TXD → RC7 (26), RXD → RC6 (25)
+  ve GND bağlı.
+
 ### Sıcaklık kalibrasyonu
 
 1. Oda sıcaklığındaki ham değeri not edin.
-2. NTC'yi ısıtın: ham değer **azalıyorsa** `TEMP_RISES_WITH_ADC` 0 yapılır.
+2. NTC'yi ısıtın: ham değerin azaldığını doğrulayın (ölçüldü: ısınınca azalır, `TEMP_RISES_WITH_ADC = 0`).
+   Artıyorsa bölücü ters bağlanmıştır; `TEMP_RISES_WITH_ADC` 1 yapılır.
 3. Normal çalışmadaki ve "fazla sıcak" kabul edilen sıcaklıktaki ham değerleri ölçün.
 4. Uyarı ve kritik eşiklerini aralarında en az ~10 birim olacak şekilde seçin; `TEMP_HYST` ham değerin
    dalgalanmasından büyük kalmalıdır.
 5. Doğrulama: uyarıda ss `10` (hız 102), kritikte ss `30` (`s` → `$N,3`), soğuyunca ss `00`.
 
-Ham değer → direnç (NTC VDD tarafında): `R_NTC = 10 kΩ × (255 / ham − 1)`. Arayüzün NTC ayarları
+Ham değer → direnç (NTC GND tarafında, devredeki bağlantı): `R_NTC = 10 kΩ × ham / (255 − ham)`. Arayüzün NTC ayarları
 (β, R25, bölücü yönü) aynı devreyle uyumlu olmalıdır.
 
 ### Kalibre edilecek sabitler
@@ -802,16 +804,16 @@ derlenip yüklenir ve testler çalıştırılır; `tests/firmware/test_safety.sh
 
 | Sabit | Satır | Şimdiki | Ne zaman değişir |
 |---|---|---|---|
-| `TEMP_RISES_WITH_ADC` | ~297 | 1 | NTC ısınınca ham değer azalıyorsa 0 |
-| `OVERTEMP_WARN_RAW` | ~308 (yön 0: ~313) | 196 (59) | Ölçülen uyarı sıcaklığının ham değeri |
-| `OVERTEMP_CRIT_RAW` | ~309 (yön 0: ~314) | 217 (38) | Ölçülen kritik sıcaklığın ham değeri |
-| `TEMP_HYST` | ~306 | 8 | Ham değer gürültülüyse artırılır |
-| `PWM_MAX` | ~324 | 204 (%80) | Motor ısınıyorsa azaltılır |
-| `RAMP_STEP` | ~326 | 4 (0 → 204: 0,5 s) | Kalkışta besleme çöküyorsa azaltılır |
-| `DIR_WAIT_TICKS` | ~327 | 20 (200 ms) | Motor yön değişiminde hâlâ dönüyorsa artırılır |
-| `ESTOP_HOLD_TICKS` | ~341 | 200 (2 s) | Yerel kilit açma süresi |
-| `BTN_STABLE` | ~343 | 3 (30 ms) | Buton zıplaması uzunsa artırılır |
-| `RACE_DEMO` | ~304 | 0 | Değiştirilmez (yalnızca test varyantı) |
+| `TEMP_RISES_WITH_ADC` | ~126 | 0 (ölçüldü: ısınınca azalır) | Bölücü VDD tarafına bağlanırsa 1 |
+| `OVERTEMP_WARN_RAW` | ~139 (yön 1: ~134) | 59 (196) | Ölçülen uyarı sıcaklığının ham değeri |
+| `OVERTEMP_CRIT_RAW` | ~140 (yön 1: ~135) | 38 (217) | Ölçülen kritik sıcaklığın ham değeri |
+| `TEMP_HYST` | ~132 | 8 | Ham değer gürültülüyse artırılır |
+| `PWM_MAX` | ~150 | 204 (%80) | Motor ısınıyorsa azaltılır |
+| `RAMP_STEP` | ~152 | 4 (0 → 204: 0,5 s) | Kalkışta besleme çöküyorsa azaltılır |
+| `DIR_WAIT_TICKS` | ~153 | 20 (200 ms) | Motor yön değişiminde hâlâ dönüyorsa artırılır |
+| `ESTOP_HOLD_TICKS` | ~167 | 200 (2 s) | Yerel kilit açma süresi |
+| `BTN_STABLE` | ~169 | 3 (30 ms) | Buton zıplaması uzunsa artırılır |
+| `RACE_DEMO` | ~130 | 0 | Değiştirilmez (yalnızca test varyantı) |
 
 PC tarafında: NTC β ve R25 değerleri (Ayarlar sekmesi), ivme ölçeği 8192 LSB/g, test sınırları.
 
@@ -849,11 +851,14 @@ tests/firmware/test_protocol.sh
 | `test_motor.sh` | 17 | PWM periyodu ve görev, rampa süreleri, PWM_MAX, güvenli yön değişimi, yön butonu |
 | `test_i2c.sh` | 25 | MSSP ayarları, sensör yokken zaman aşımı ve yeniden deneme, hat kurtarma, yazmaç seviyesinde sahte MPU6050 ile başlatma sırası ve veri |
 | `test_protocol.sh` | 36 | Komutlar, bütün `$N` kodları, acil stop, bağlantı bekçisi, TX tamponu taşması, tick kaçırmama |
-| `test_safety.sh` | 39 | RB0 acil stop gecikmesi, kilit, zıplama, yerel açma, yarış durumu taraması, sıcaklık uyarı/kritik/histerezis, LED öncelikleri, her durumda (acil stop dahil) 1 Hz kalp atışı, ters NTC yönü |
-| **Toplam** | **149** | |
+| `test_safety.sh` | 41 | RB0 acil stop gecikmesi, kilit, zıplama, yerel açma, yarış durumu taraması, sıcaklık uyarı/kritik/histerezis, LED öncelikleri, her durumda (acil stop dahil) 1 Hz kalp atışı, iki NTC yönü (varsayılan 0 ve `-D` ile 1) |
+| **Toplam** | **151** | |
+
+Simülatörde AN0 boşta 0 V okunduğundan (varsayılan NTC yönünde "çok sıcak"), testler AN0'ı kendileri
+sürmüyorsa `test_lib.sh` AN0'a 2500 mV (ham 127, oda sıcaklığı) verir.
 
 Simülatörde test edilemeyenler (bölüm 9'da devrede kontrol edilir): gerçek I2C elektriği ve MPU6050
-verisi (simülatör MSSP master modunu çalıştırmaz), USART'ın gerçek baud zamanlaması, NTC yönü ve eşik
+verisi (simülatör MSSP master modunu çalıştırmaz), USART'ın gerçek baud zamanlaması, eşik
 kalibrasyonu, L298N'nin fiziksel freni, motor gürültüsü ve brown-out, gerçek buton zıplaması.
 
 ---

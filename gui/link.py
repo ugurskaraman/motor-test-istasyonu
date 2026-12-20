@@ -16,6 +16,7 @@ Bağlantı durumu:
 """
 from __future__ import annotations
 
+import sys
 import threading
 import time
 from collections import deque
@@ -54,7 +55,37 @@ def list_ports():
             out.append((pinfo.device, pinfo.description or pinfo.device))
     except Exception:                                    # pragma: no cover
         pass
+    if sys.platform == "win32":                          # pragma: no cover
+        out.extend(_windows_registry_ports({dev for dev, _ in out}))
     return out
+
+
+def _windows_registry_ports(known: set) -> list:
+    """HKLM\\HARDWARE\\DEVICEMAP\\SERIALCOMM'daki, listede olmayan portlar.
+
+    com0com 2.2.2.0 portlarını "Ports" sınıfına kaydetmediği için pyserial
+    onları listelemez; Windows'un seri port kayıt anahtarında ise görünürler.
+    Hata olursa (anahtar yok, erişim yok) sessizce boş liste döner.
+    """
+    found = []
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                            r"HARDWARE\DEVICEMAP\SERIALCOMM") as key:
+            i = 0
+            while True:
+                try:
+                    _, port, _ = winreg.EnumValue(key, i)
+                except OSError:
+                    break
+                i += 1
+                port = str(port)
+                if port not in known:
+                    known.add(port)
+                    found.append(port)
+    except Exception:
+        return []
+    return [(port, "Sanal seri port") for port in sorted(found)]
 
 
 def nak_message(code: int, body: str, last_t: Optional[p.TPacket]) -> str:
